@@ -274,7 +274,7 @@ static uint16_t unlockedMask() {
 
 static void writeTrack(Controller& c, uint8_t track, uint8_t bank, const GenStep* list, uint8_t count) {
     /// @brief Replaces a track's beats in one bank with generated steps (no quantize: swing/humanize stay),
-    /// ratchets as stock BASIC_2/3/4 fills within one 16th, ghosts as stock GHOST beats.
+    /// ratchets as stock BASIC_2/3/4 fills within one 16th. Every hit's loudness (ghosts too) is its gain.
 
     Layer& layer = PluginAccess::layer(c, track);
     Bank& b = layer.bankLibrary[bank];
@@ -288,8 +288,7 @@ static void writeTrack(Controller& c, uint8_t track, uint8_t bank, const GenStep
         b.resetBeat(k);
         meta[track][bank][k] = {0, 0, 0, COND_NONE};
     }
-    // Bank::resetBeat() deactivates the beat before looking up its fill owner, so it never frees the
-    // fill slot; the whole track is rewritten here, so free them all (else ratchets run out of slots)
+    // The whole track is rewritten: start from free fill slots (before V1.11 Bank::resetBeat() never freed them)
     for (BeatFill& fill : b.beatFillLibrary) fill.reset();
     b.lastActiveBeatNum = -1;
     b.playBeatNum = -1;
@@ -301,23 +300,16 @@ static void writeTrack(Controller& c, uint8_t track, uint8_t bank, const GenStep
         uint16_t next = ((k + 1 < count) && (list[k + 1].tick < song)) ? list[k + 1].tick : song;
         if (next <= start) continue;
 
-        uint8_t pattern = 0;  // FLAT
-        float base = 1.0f;
+        // V1.11: a plain hit is fill type OFF at LEVEL 100 % (what setBeat() leaves); a ratchet of 2 / 3 / 4 hits is
+        // BASIC pattern 0 / 1 / 2. There is no GHOST pattern any more: a ghost is a plain hit with a low gain.
+        const uint8_t ratchet = (list[k].ratchet > 4) ? 4 : list[k].ratchet;
         uint16_t end = next;
-        if (list[k].ratchet) {
-            pattern = (list[k].ratchet == 2) ? 3 : (list[k].ratchet == 3) ? 4 : 5;  // BASIC_2 / BASIC_3 / BASIC_4
-            end = (next - start > kGenTicksPerStep) ? start + kGenTicksPerStep : next;
-            anyRatchet = true;
-        } else if (list[k].velocity < 60) {
-            pattern = 1;  // GHOST (stock plays it at 50%)
-            base = 0.5f;
-        }
+        if (ratchet >= 2) end = (next - start > kGenTicksPerStep) ? start + kGenTicksPerStep : next;
 
         b.setBeat(written, start, end);
-        b.setBeatFill(written, 0, pattern, 0, 0);
+        if ((ratchet >= 2) && (b.setBeatFill(written, kFillTypeBasic, (uint8_t)(ratchet - 2), 0, 0) != NULL_FILL_TARGET)) anyRatchet = true;
 
-        float gain = (list[k].velocity / 127.0f) / base;
-        if (gain > 2.5f) gain = 2.5f;
+        float gain = list[k].velocity / 127.0f;
         meta[track][bank][written] = {start, list[k].probability, (uint8_t)(gain * 100.0f), COND_NONE};
         written++;
     }

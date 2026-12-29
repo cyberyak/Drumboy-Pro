@@ -140,15 +140,17 @@ Kick, snare and clap tracks are generated first; their steps are passed as `occu
 
 | Generated | Stock beat |
 |---|---|
-| Normal step | FLAT beat (pattern 0) |
-| Ratchet 2 / 3 / 4 | BASIC_2 / BASIC_3 / BASIC_4 fill (patterns 3 / 4 / 5) within one 16th; the track's **F** is switched on |
-| Velocity < 60 | GHOST beat (pattern 1, stock plays it at 50%) |
+| Normal step | Plain hit: fill type OFF, LEVEL 100 % |
+| Ratchet 2 / 3 / 4 | Fill type BASIC, pattern 0 / 1 / 2 (BASIC_2 / BASIC_3 / BASIC_4) within one 16th; the track's **F** is switched on |
+| Ghost note (velocity < 60) | Plain hit as well: its loudness is the `gain` of its record |
+
+This is the stock V1.11 numbering (file format 2). Up to V1.10 BASIC was type 0 and its patterns were FLAT / GHOST / MUTED / BASIC_2 ..: a ghost was a stock GHOST beat with a doubled gain, a ratchet was pattern 3 / 4 / 5. With those numbers V1.11 made every beat a plain hit (no ratchets) and played ghosts twice too loud. Old files are converted by the stock loader (GHOST becomes LEVEL 50 %, BASIC_2 .. become type BASIC).
 
 Ticks: 800 per quarter note, 200 per 16th.
 
 Probability and exact velocity don't fit the stock beat format, so they are kept in a side table `StepMeta { tick, probability, gain }` per track × bank × beat (in the SDRAM plugin region). `PLUGIN_BEAT_GATE` looks it up just before a beat plays: it rolls the probability and multiplies the volume by `gain`. An entry only applies while the beat still starts at the stored tick, so beats edited by hand afterwards play normally.
 
-`writeTrack()` frees all of a track's fill slots before writing: stock `Bank::resetBeat()` marks the beat inactive before looking up the fill's owner, so it never frees the slot, and the 32 slots per bank would run out after a few regenerates.
+`writeTrack()` frees all of a track's fill slots before writing (up to V1.10 stock `Bank::resetBeat()` never freed the slot, and the 32 slots per bank ran out after a few regenerates; V1.11 fixed that, the reset here is kept as a safe start).
 
 Undo keeps one copy of every track's bank and its meta (`undoBanks`, in the SDRAM plugin region), plus track sources, locks and Euclid settings. History keeps the last 8 settings + seeds + salts + track sources (not the beats) and regenerates; Euclid tracks are left out.
 
