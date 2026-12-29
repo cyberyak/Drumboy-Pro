@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "sim.h"
@@ -339,11 +340,43 @@ static void drawPanel(SDL_Renderer* r, SDL_Texture* art, SDL_Texture* lcd, int a
     }
 
     text(r, 12, 10,
-         "Keys: shortcut in each key's corner, or click.  Knobs: drag, scroll, or Option + move.  Cmd-R: power cycle.  Gamepad: see README.",
+         "Keys: shortcut in each key's corner, or click.  Knobs: drag, scroll, or Option + move.  Cmd-L: file LOAD list (Up/Down skip empty slots).  Cmd-R: power cycle.  Gamepad: see README.",
          {170, 170, 170, 255});
 }
 
 /* Main loop ----------------------------------------------------- */
+
+// LOAD list on a slot without a project: steps on (UP or DOWN) to the next slot that holds one.
+// load-skip answers 0 anywhere else and when no slot holds a project, and nothing is pressed then
+static void leaveEmptySlot(bool up) {
+    std::thread([up] {
+        runCommand("wait 150");                                 // The released key's last step
+        if (runCommand("get file.slotFull") != "ok 0") return;
+        if (runCommand(up ? "load-skip up" : "load-skip down") == "ok 1") runCommand(up ? "press UP" : "press DOWN");
+    }).detach();
+}
+
+// Cmd-L: the File menu's LOAD list, from any screen. The firmware's own way has three traps for a hand on a
+// keyboard: FILE pressed in the File menu opens the plugin manager (which takes every key), RIGHT walks on
+// from LOAD to SAVE and CLEAR, and an open question swallows the keys. This closes what is open, enters the
+// File menu afresh (tab NEW), steps once to LOAD and on to a slot that holds a project; UP / DOWN then pick
+// the slot and SELECT twice loads it.
+static void openLoadList() {
+    static std::atomic<bool> busy{false};
+    if (busy.exchange(true)) return;
+    std::thread([] {
+        if (runCommand("get alert") == "ok 1") runCommand("press CLEAR");
+        if (runCommand("get manager") == "ok 1") runCommand("press FILE");
+        runCommand("press RHYTHM");
+        runCommand("wait-menu RHYTHM 2000");
+        runCommand("press FILE");
+        if (runCommand("wait-menu FILE 2000") == "ok") {
+            runCommand("press RIGHT");
+            if (runCommand("get file.slotFull") == "ok 0" && runCommand("load-skip up") == "ok 1") runCommand("press UP");
+        }
+        busy = false;
+    }).detach();
+}
 
 int windowRun() {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
@@ -415,7 +448,21 @@ int windowRun() {
                     if ((e.key.mod & SDL_KMOD_GUI) && e.key.scancode == SDL_SCANCODE_R && down) {
                         restart();                              // Power cycle (e.g. after switching plugins); exec releases SDL
                     }
+                    if ((e.key.mod & SDL_KMOD_GUI) && e.key.scancode == SDL_SCANCODE_L && down) openLoadList();
                     if (e.key.mod & SDL_KMOD_GUI) break;         // Other Cmd shortcuts are not panel keys
+                    if (e.key.scancode == SDL_SCANCODE_F) {
+                        // FILE in the File menu opens the plugin manager: from the keyboard that takes Shift, so a
+                        // second F by habit does not land there (a click on the key acts as the device does)
+                        static bool swallowed = false;
+                        if (down) {
+                            swallowed = !(e.key.mod & SDL_KMOD_SHIFT) && runCommand("get menu") == "ok FILE" &&
+                                        runCommand("get manager") == "ok 0";
+                        }
+                        if (swallowed) {
+                            if (!down) swallowed = false;
+                            break;
+                        }
+                    }
                     if (e.key.scancode == SDL_SCANCODE_LALT || e.key.scancode == SDL_SCANCODE_RALT) {
                         if (down && dragKnob < 0) {
                             float mx, my, ux, uy;
@@ -433,6 +480,14 @@ int windowRun() {
                             SDL_SetWindowRelativeMouseMode(window, false);
                         }
                         break;
+                    }
+                    if (e.key.scancode == SDL_SCANCODE_UP || e.key.scancode == SDL_SCANCODE_DOWN) {
+                        // LOAD list: SELECT on an empty slot does nothing and says nothing, so the arrow keys
+                        // go to the next slot that holds a project (a click on the key steps one slot).
+                        // A held key repeats in the firmware slot by slot: on release leaveEmptySlot moves on
+                        const bool up = e.key.scancode == SDL_SCANCODE_UP;
+                        if (down) runCommand(up ? "load-skip up" : "load-skip down");
+                        else leaveEmptySlot(up);
                     }
                     for (const Key& k : kKeys) {
                         if (k.scancode == e.key.scancode) panelKey(k.name, down);

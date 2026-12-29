@@ -72,6 +72,8 @@ static std::map<std::string, std::string> snapshot() {
     v["record"] = controller.recordActive ? "1" : "0";
     v["alert"] = controller.alertFlag ? "1" : "0";
     v["tempo"] = std::to_string(controller.rhythm.tempo);
+    v["file.slot"] = std::to_string(controller.fileMenuCounter + 1);  // Slot the File menu points at (FILE_001 = 1)
+    v["file.slotFull"] = controller.fileSlotState[controller.fileMenuCounter] == FILE_ACTIVE ? "1" : "0";  // It holds a project
     v["layer"] = std::to_string(controller.selectedLayerNum);
     v["bank"] = std::to_string(controller.activeSongBank);
     v["led.padsPlay"] = controller.ledLayerPlayMode ? "1" : "0";  // Pad LEDs follow playback (else show a selection)
@@ -189,7 +191,7 @@ static const char* kHelp =
     "ok commands: "
     "press KEY[+KEY...] [hold_ms] | down KEY | up KEY | turn ENC(0-7) DETENTS | button | "
     "gamepad [status | press BUTTON[+BUTTON...] [hold_ms] | down BUTTON | up BUTTON | axis AXIS VALUE | plug | unplug | map | bind LINE | load FILE | reset | buttons] | "
-    "wait MS | wait-ready [timeout_ms] | wait-menu NAME [timeout_ms] | wait-stable [quiet_ms] [timeout_ms] | "
+    "load-skip up|down | wait MS | wait-ready [timeout_ms] | wait-menu NAME [timeout_ms] | wait-stable [quiet_ms] [timeout_ms] | "
     "screenshot PATH | window-screenshot PATH | record PATH MS | level [ms] | state | get FIELD | dump-track N | expect FIELD OP VALUE | keys | warnings | restart | quit [code]";
 
 static std::vector<std::string> split(const std::string& s, char sep) {
@@ -244,6 +246,30 @@ std::string runCommand(const std::string& line) {
         return "ok";
     }
     if (cmd == "gamepad") return gamepadCommand(args);
+    if (cmd == "load-skip") {
+        // File menu, LOAD list: puts the slot pointer one short of the next slot that holds a project, so the
+        // UP / DOWN press that follows lands on it (the firmware's own check and redraw run as always).
+        // Anywhere else, or with no project on the card, nothing changes.
+        const bool up = arg(0, "up") != "down";
+        bool moved = false;
+        lockInterrupts();
+        bool open = controller.menu == FILE_MENU && controller.menuTab == 1 && !controller.alertFlag;
+#ifdef DRUMBOY_PLUGINS
+        open = open && !manager_isOpen();
+#endif
+        if (open) {
+            const int count = kMaxFile - kMinFile + 1, step = up ? 1 : -1;
+            const int slot = controller.fileMenuCounter - kMinFile;
+            for (int i = 1; i <= count && !moved; i++) {
+                const int next = ((slot + step * i) % count + count) % count;
+                if (controller.fileSlotState[kMinFile + next] != FILE_ACTIVE) continue;
+                controller.fileMenuCounter = static_cast<int8_t>(kMinFile + ((next - step) % count + count) % count);
+                moved = true;
+            }
+        }
+        unlockInterrupts();
+        return moved ? "ok 1" : "ok 0";
+    }
     if (cmd == "keys") {
         std::string out = "ok";
         for (const std::string& k : panelKeyNames()) out += " " + k;
