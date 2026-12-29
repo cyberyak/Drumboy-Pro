@@ -23,11 +23,12 @@ set(FW_DIR "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 file(GLOB_RECURSE SIM_FIRMWARE_SOURCES CONFIGURE_DEPENDS
     ${FW_DIR}/Core/Library/*.cpp
+    ${FW_DIR}/common/*.cpp
     ${FW_DIR}/Core/Plugin/*.cpp
     ${FW_DIR}/Middlewares/Third_Party/FatFs/src/*.c
 )
 # Lcd.cpp is compiled from a generated copy (cmake/lcd_source.cmake)
-set(LCD_SOURCE ${FW_DIR}/Core/Library/Lcd/Lcd.cpp)
+set(LCD_SOURCE ${FW_DIR}/common/lcd/Lcd.cpp)
 set(LCD_GENERATED ${CMAKE_CURRENT_BINARY_DIR}/generated/Lcd.cpp)
 list(REMOVE_ITEM SIM_FIRMWARE_SOURCES ${LCD_SOURCE})
 add_custom_command(
@@ -99,9 +100,11 @@ target_include_directories(DrumboySim PRIVATE
     ${FW_DIR}/Middlewares/Third_Party/FatFs/src
     ${FW_DIR}/Drivers/CMSIS/Device/ST/STM32H7xx/Include
     ${FW_DIR}/Core/Library/Global
-    ${FW_DIR}/Core/Library/Lcd
+    ${FW_DIR}/common
+    ${FW_DIR}/common/lcd                        # the generated Lcd.cpp includes "Lcd.h" by its bare name
     ${FW_DIR}/Core/Library/Dac
     ${FW_DIR}/Core/Library/Controller
+    ${FW_DIR}/Core/Library/Panel
     ${FW_DIR}/Core/Plugin
 )
 

@@ -95,10 +95,12 @@ void lcdSetBacklight(bool on) { backlight = on; }
 
 LcdInfo lcdInfo() { return {width(), height(), lcd.displayOn, backlight, busWrites, pixels}; }
 
-uint32_t lcdChecksum() {
+uint32_t lcdChecksum(const LcdRect* skip) {
     uint32_t hash = 2166136261u;
     for (uint16_t y = 0; y < height(); y++) {
+        const bool skipRow = skip && (y >= skip->y) && (y < skip->y + skip->height);
         for (uint16_t x = 0; x < width(); x++) {
+            if (skipRow && (x >= skip->x) && (x < skip->x + skip->width)) continue;
             hash = (hash ^ framebuffer[y * kMaxSide + x]) * 16777619u;
         }
     }

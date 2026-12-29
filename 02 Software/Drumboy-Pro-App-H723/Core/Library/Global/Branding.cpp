@@ -1,6 +1,7 @@
 #include "Branding.h"
 
-#include "Lcd.h"
+#include "Global.h"
+#include "lcd/Lcd.h"
 
 // clang-format off
 

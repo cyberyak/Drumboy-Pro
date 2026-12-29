@@ -26,14 +26,15 @@ set(_GLOBAL_H "${CMAKE_CURRENT_SOURCE_DIR}/Core/Library/Global/Global.h")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" "${_GLOBAL_H}")
 
 file(STRINGS "${_GLOBAL_H}" _VERSION_LINES REGEX "kVersion(Major|Minor) +=")
-if(NOT _VERSION_LINES MATCHES "kVersionMajor += 0x([0-9A-Fa-f]+)")
+# Upstream writes them in hex (0x01) or decimal (11, since V1.10)
+if(NOT _VERSION_LINES MATCHES "kVersionMajor += (0x[0-9A-Fa-f]+|[0-9]+)")
     message(FATAL_ERROR "Could not read kVersionMajor from Global.h")
 endif()
-math(EXPR FW_VERSION_MAJOR "0x${CMAKE_MATCH_1}")
-if(NOT _VERSION_LINES MATCHES "kVersionMinor += 0x([0-9A-Fa-f]+)")
+math(EXPR FW_VERSION_MAJOR "${CMAKE_MATCH_1}")
+if(NOT _VERSION_LINES MATCHES "kVersionMinor += (0x[0-9A-Fa-f]+|[0-9]+)")
     message(FATAL_ERROR "Could not read kVersionMinor from Global.h")
 endif()
-math(EXPR FW_VERSION_MINOR "0x${CMAKE_MATCH_1}")
+math(EXPR FW_VERSION_MINOR "${CMAKE_MATCH_1}")
 if((FW_VERSION_MAJOR GREATER 9) OR (FW_VERSION_MINOR GREATER 99))
     message(FATAL_ERROR "Base version ${FW_VERSION_MAJOR}.${FW_VERSION_MINOR} exceeds the bootloader limits (0-9 / 00-99)")
 endif()
@@ -75,6 +76,7 @@ set(MCU_FLAGS -mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard -mthumb)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS
     Core/*.c Core/*.cpp Core/*.s
+    common/*.cpp
     FATFS/*.c
     Middlewares/*.c
     Drivers/*.c
@@ -93,9 +95,10 @@ target_include_directories(${PROJECT_NAME} PRIVATE
     Drivers/CMSIS/Device/ST/STM32H7xx/Include
     Drivers/CMSIS/Include
     Core/Library/Global
-    Core/Library/Lcd
+    common                                      # shared code: #include "lcd/Lcd.h"
     Core/Library/Dac
     Core/Library/Controller
+    Core/Library/Panel
     Core/Plugin
 )
 

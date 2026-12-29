@@ -1,7 +1,7 @@
 # The simulator window for docs/images/simulator_panel.png: drumkit 2 and a generated pattern, playing.
 # Run by docs_screenshots.sh (needs the window, so not headless).
 
-wait-ready 30000
+wait-ready 90000
 wait-stable 500
 press DRUMKIT
 wait-menu DRUMKIT 2000

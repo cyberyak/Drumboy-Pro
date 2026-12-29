@@ -26,7 +26,21 @@ HAL_StatusTypeDef HAL_Init(void) {
     return HAL_OK;
 }
 
-uint32_t HAL_GetTick(void) { return static_cast<uint32_t>(sim::nowUs() / 1000); }
+static thread_local uint64_t tickUs = 0;                        // The time behind the last HAL_GetTick() of this thread
+
+uint32_t HAL_GetTick(void) {
+    tickUs = sim::nowUs();
+    return static_cast<uint32_t>(tickUs / 1000);
+}
+
+// SysTick counts down from LOAD once per millisecond; VAL is where that same moment was inside its millisecond
+SysTick_Type* sim_systick(void) {
+    static thread_local SysTick_Type systick = {};
+    const uint32_t cyclesPerUs = SystemCoreClock / 1000000;
+    systick.LOAD = (cyclesPerUs * 1000) - 1;
+    systick.VAL = systick.LOAD - (static_cast<uint32_t>(tickUs % 1000) * cyclesPerUs);
+    return &systick;
+}
 
 void HAL_Delay(uint32_t Delay) {
     // Same minimum wait as the HAL (one extra tick), scaled by --delay-scale
@@ -39,6 +53,11 @@ void HAL_NVIC_SetPriorityGrouping(uint32_t PriorityGroup) {}
 void HAL_NVIC_SetPriority(IRQn_Type IRQn, uint32_t PreemptPriority, uint32_t SubPriority) {}
 void HAL_NVIC_EnableIRQ(IRQn_Type IRQn) {}
 void HAL_NVIC_DisableIRQ(IRQn_Type IRQn) {}
+
+// No memory protection on the host: every region is plain read/write memory
+void HAL_MPU_Enable(uint32_t MPU_Control) {}
+void HAL_MPU_Disable(void) {}
+void HAL_MPU_ConfigRegion(const MPU_Region_InitTypeDef* MPU_Init) {}
 
 /* Clocks and power ---------------------------------------------- */
 
@@ -116,6 +135,14 @@ HAL_StatusTypeDef HAL_I2CEx_ConfigAnalogFilter(I2C_HandleTypeDef* hi2c, uint32_t
 HAL_StatusTypeDef HAL_I2CEx_ConfigDigitalFilter(I2C_HandleTypeDef* hi2c, uint32_t DigitalFilter) { return HAL_OK; }
 HAL_I2C_StateTypeDef HAL_I2C_GetState(const I2C_HandleTypeDef* hi2c) { return HAL_I2C_STATE_READY; }
 HAL_I2C_ModeTypeDef HAL_I2C_GetMode(const I2C_HandleTypeDef* hi2c) { return HAL_I2C_MODE_NONE; }
+
+// The firmware's bus recovery: drop the handle, HAL_I2C_Init brings it back
+HAL_StatusTypeDef HAL_I2C_DeInit(I2C_HandleTypeDef* hi2c) {
+    hi2c->State = HAL_I2C_STATE_RESET;
+    hi2c->Mode = HAL_I2C_MODE_NONE;
+    hi2c->ErrorCode = HAL_I2C_ERROR_NONE;
+    return HAL_OK;
+}
 HAL_StatusTypeDef HAL_I2C_IsDeviceReady(I2C_HandleTypeDef* hi2c, uint16_t DevAddress, uint32_t Trials, uint32_t Timeout) { return HAL_OK; }
 
 HAL_StatusTypeDef HAL_I2C_Mem_Write(I2C_HandleTypeDef* hi2c, uint16_t DevAddress, uint16_t MemAddress, uint16_t MemAddSize, uint8_t* pData,
@@ -190,6 +217,7 @@ HAL_StatusTypeDef HAL_HalfDuplex_Init(UART_HandleTypeDef* huart) {
 HAL_StatusTypeDef HAL_HalfDuplex_EnableTransmitter(UART_HandleTypeDef* huart) { return HAL_OK; }
 HAL_StatusTypeDef HAL_HalfDuplex_EnableReceiver(UART_HandleTypeDef* huart) { return HAL_OK; }
 HAL_StatusTypeDef HAL_UARTEx_DisableFifoMode(UART_HandleTypeDef* huart) { return HAL_OK; }
+HAL_StatusTypeDef HAL_UARTEx_EnableFifoMode(UART_HandleTypeDef* huart) { return HAL_OK; }
 HAL_StatusTypeDef HAL_UARTEx_SetTxFifoThreshold(UART_HandleTypeDef* huart, uint32_t Threshold) { return HAL_OK; }
 HAL_StatusTypeDef HAL_UARTEx_SetRxFifoThreshold(UART_HandleTypeDef* huart, uint32_t Threshold) { return HAL_OK; }
 
@@ -220,6 +248,11 @@ HAL_StatusTypeDef HAL_SD_Init(SD_HandleTypeDef* hsd) {
 
 HAL_SD_StateTypeDef HAL_SD_GetState(const SD_HandleTypeDef* hsd) { return HAL_SD_STATE_READY; }
 HAL_StatusTypeDef HAL_SD_Abort(SD_HandleTypeDef* hsd) { return HAL_OK; }
+
+HAL_StatusTypeDef HAL_SD_DeInit(SD_HandleTypeDef* hsd) {
+    hsd->State = HAL_SD_STATE_RESET;
+    return HAL_OK;
+}
 
 /* SDRAM (mapped as plain memory) -------------------------------- */
 

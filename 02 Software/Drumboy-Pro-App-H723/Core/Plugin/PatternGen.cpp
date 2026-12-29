@@ -4,7 +4,7 @@
 #include <string.h>
 
 #ifndef GEN_WORK_SECTION
-#define GEN_WORK_SECTION __attribute__((section(".DTCMRAM")))  // Overridable for host-side tests
+#define GEN_WORK_SECTION __attribute__((section(".SDRAM_PLUGIN")))  // Fork SDRAM region (linker script). Overridable for host-side tests
 #endif
 
 /* Names ------------------------------------------------------------*/
@@ -200,7 +200,7 @@ GenRole gen_detectRole(const char* folder, const char* instrument, const char* s
 /* Generation -------------------------------------------------------*/
 
 // Room for every candidate step of the song (trimmed to the stock limits at the end)
-static GenStep workSteps[12 * 48] GEN_WORK_SECTION;  // 3.5 KB, CPU-only
+static GenStep workSteps[12 * 48] GEN_WORK_SECTION;  // 3.5 KB
 
 static uint8_t finishSteps(GenStep* candidates, uint16_t candidateCount, GenStep* out);
 

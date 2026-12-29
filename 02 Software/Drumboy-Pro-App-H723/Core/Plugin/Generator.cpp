@@ -9,9 +9,17 @@
 #include "PatternGen.h"
 #include "Plugin.h"
 
+// Step tables and the undo copy (84 KB) live in SDRAM: since stock V1.10 the DSP state fills DTCM.
 #ifndef GEN_FAST_SECTION
-#define GEN_FAST_SECTION __attribute__((section(".DTCMRAM")))
+#define GEN_FAST_SECTION __attribute__((section(".SDRAM_PLUGIN")))
 #endif
+
+// SDRAM_PLUGIN in STM32H723ZGTX_FLASH.ld: keep these two in step with it, and clear of the stock SDRAM map
+const uint32_t kGenRamAddress = 0xC0F80000;
+const uint32_t kGenRamSize = 224 * 1024;
+static_assert((RAM_SORT_ADDRESS + (kInstSampleLibraryMaxSize * (kFileNameSize + sizeof(char*)))) <= kGenRamAddress,
+              "plugin tables overlap the name sort scratch");
+static_assert((kGenRamAddress + kGenRamSize) <= RAM_IMAGE_LOGO_ADDRESS, "plugin tables overlap the images");
 
 // clang-format off
 
@@ -111,7 +119,9 @@ static StepMeta meta[kGenTracks][kBankLibrarySize][kBeatLibrarySize] GEN_FAST_SE
 
 /* Undo (one level: the bank as it was before the last change) -----*/
 
-static Bank undoBanks[kGenTracks] GEN_FAST_SECTION;
+// Raw storage: a Bank array would be constructed before main(), when the SDRAM is not up yet. Filled by snapshot()
+alignas(Bank) static uint8_t undoBankStore[sizeof(Bank) * kGenTracks] GEN_FAST_SECTION;
+static Bank* const undoBanks = reinterpret_cast<Bank*>(undoBankStore);
 static StepMeta undoMeta[kGenTracks][kBeatLibrarySize] GEN_FAST_SECTION;
 static bool undoFill[kGenTracks];
 static uint8_t undoSource[kGenTracks];
@@ -182,7 +192,7 @@ static volatile bool preResult[kGenTracks];
 static bool stateReady = false;
 
 static void ensureState() {
-    // DTCM is not zeroed at boot; set up once, by whichever runs first (boot-time File load or plugin start)
+    // The tables are not zeroed at boot; set up once, by whichever runs first (boot-time File load or plugin start)
     if (stateReady) return;
     memset(meta, 0, sizeof(meta));
     for (uint8_t i = 0; i < kGenTracks; i++) {
@@ -672,7 +682,7 @@ static void drawLines(Controller& c) {
 // settings, track sources and per-track Euclid settings, and conditions in the records.
 // Then one record per beat with meta: track, bank, beat, probability, gain, tick (u16)
 // and (v2) condition. Written and read in small pieces so FatFs copies through the FIL
-// buffer (DMA never touches DTCM).
+// buffer.
 
 static uint32_t crc32Update(uint32_t crc, const uint8_t* data, uint32_t len) {
     crc = ~crc;

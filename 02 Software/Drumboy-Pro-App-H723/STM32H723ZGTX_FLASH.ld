@@ -49,6 +49,8 @@ MEMORY
   RAM_D1  (xrw)    : ORIGIN = 0x24000000,   LENGTH = 320K
   RAM_D2  (xrw)    : ORIGIN = 0x30000000,   LENGTH = 32K
   RAM_D3  (xrw)    : ORIGIN = 0x38000000,   LENGTH = 16K
+  /* Fork: plugin tables in the free SDRAM between the name sort scratch and the logo (Global.h map; checked in Generator.cpp) */
+  SDRAM_PLUGIN (rw) : ORIGIN = 0xC0F80000,   LENGTH = 224K
 }
 
 /* Define output sections */
@@ -139,6 +141,32 @@ SECTIONS
     _edata = .;        /* define a global symbol at data end */
   } >RAM_D1 AT> FLASH
 
+  /* Audio-path code in ITCM (no flash wait states); the startup copies it from flash.
+     The first 64 bytes stay unused so that no function sits at address 0 (= nullptr). */
+  .itcm_text :
+  {
+    . = ALIGN(8);
+    _sitcm_section = .;
+    . = . + 64;
+    *(.itcm_text)
+    *(.itcm_text*)
+    . = ALIGN(8);
+    _eitcm = .;
+  } >ITCMRAM AT> FLASH
+  _siitcm = LOADADDR(.itcm_text);
+
+  /* DSP state and buffers in DTCM (zero-filled by the startup). DMA cannot reach DTCM:
+     I2S / SD / LCD buffers stay in RAM_D1 / RAM_D2. */
+  .dtcm_bss (NOLOAD) :
+  {
+    . = ALIGN(8);
+    _sdtcm_bss = .;
+    *(.dtcm_bss)
+    *(.dtcm_bss*)
+    . = ALIGN(8);
+    _edtcm_bss = .;
+  } >DTCMRAM
+
   /* Uninitialized data section */
   . = ALIGN(4);
   .bss :
@@ -180,7 +208,16 @@ SECTIONS
     . = ALIGN(4);
   } >RAM_D3
 
-  /* CPU-only memory (no DMA access), not zero-initialized: fast plugin tables */
+  /* Fork: large plugin tables in SDRAM. Not zero-initialized, and not usable before the FMC is up (no constructors here) */
+  .SDRAM_PLUGIN (NOLOAD) :
+  {
+    . = ALIGN(8);
+    *(.SDRAM_PLUGIN)
+    *(.SDRAM_PLUGIN*)
+    . = ALIGN(8);
+  } >SDRAM_PLUGIN
+
+  /* CPU-only memory (no DMA access), not zero-initialized: fast plugin tables (what the DSP state leaves free) */
   .DTCMRAM (NOLOAD) :
   {
     . = ALIGN(8);

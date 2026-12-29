@@ -3,8 +3,8 @@
 // stm32h723xx.h includes "core_cm7.h"; Simulator/hal comes first on the include
 // path, so this file is used instead of Drivers/CMSIS/Include/core_cm7.h (whose
 // cmsis_gcc.h is ARM inline assembly). It provides the register qualifiers, the
-// core peripherals the firmware touches (SCB, at their real addresses, which the
-// simulator maps as ordinary memory) and the intrinsics, routed to the sim
+// core peripherals the firmware touches (SCB, NVIC, DWT, FPU at their real addresses,
+// which the simulator maps as ordinary memory; SysTick from the sim clock) and the intrinsics, routed to the sim
 // runtime (Simulator/src/sim_cpu.cpp).
 
 #ifndef __CORE_CM7_H_GENERIC
@@ -82,6 +82,47 @@ typedef struct {
 #define SCS_BASE                    (0xE000E000UL)
 #define SCB_BASE                    (SCS_BASE + 0x0D00UL)
 #define SCB                         ((SCB_Type*)SCB_BASE)
+#define SCB_ICSR_PENDSTSET_Msk      (1UL << 26U)                // Never set here: the sim tick has no pending state
+
+typedef struct {
+    __IOM uint32_t ISER[8U];
+    uint32_t RESERVED0[24U];
+    __IOM uint32_t ICER[8U];
+    uint32_t RESERVED1[24U];
+    __IOM uint32_t ISPR[8U];
+    uint32_t RESERVED2[24U];
+    __IOM uint32_t ICPR[8U];
+} NVIC_Type;
+
+#define NVIC                        ((NVIC_Type*)(SCS_BASE + 0x0100UL))  // Plain memory: writes do nothing
+
+typedef struct {
+    __IOM uint32_t CTRL;
+    __IOM uint32_t CYCCNT;                                      // Advanced by sim::startCycleCounter()
+} DWT_Type;
+
+#define DWT                         ((DWT_Type*)0xE0001000UL)
+
+typedef struct {
+    uint32_t RESERVED0[1U];
+    __IOM uint32_t FPCCR;
+    __IOM uint32_t FPCAR;
+    __IOM uint32_t FPDSCR;
+} FPU_Type;
+
+#define FPU                         ((FPU_Type*)(SCS_BASE + 0x0F30UL))
+
+typedef struct {
+    __IOM uint32_t CTRL;
+    __IOM uint32_t LOAD;
+    __IOM uint32_t VAL;
+    __IM uint32_t CALIB;
+} SysTick_Type;
+
+// LOAD and VAL for the moment HAL_GetTick() last returned on this thread, so that
+// "tick + position in the SysTick period" (dwt_getMicros) is one consistent time.
+SysTick_Type* sim_systick(void);
+#define SysTick                     (sim_systick())
 
 /* Interrupt masking (sim runtime) -------------------------------- */
 
@@ -89,6 +130,7 @@ void __enable_irq(void);
 void __disable_irq(void);
 uint32_t __get_PRIMASK(void);
 void __set_PRIMASK(uint32_t priMask);
+uint32_t __get_IPSR(void);                                     // 0 on the main thread, exception number (IRQn + 16) in an ISR
 void __WFI(void);
 void __WFE(void);
 __NO_RETURN void NVIC_SystemReset(void);                       // Restarts the simulator process

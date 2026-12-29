@@ -146,11 +146,11 @@ Kick, snare and clap tracks are generated first; their steps are passed as `occu
 
 Ticks: 800 per quarter note, 200 per 16th.
 
-Probability and exact velocity don't fit the stock beat format, so they are kept in a side table `StepMeta { tick, probability, gain }` per track × bank × beat (in DTCM). `PLUGIN_BEAT_GATE` looks it up just before a beat plays: it rolls the probability and multiplies the volume by `gain`. An entry only applies while the beat still starts at the stored tick, so beats edited by hand afterwards play normally.
+Probability and exact velocity don't fit the stock beat format, so they are kept in a side table `StepMeta { tick, probability, gain }` per track × bank × beat (in the SDRAM plugin region). `PLUGIN_BEAT_GATE` looks it up just before a beat plays: it rolls the probability and multiplies the volume by `gain`. An entry only applies while the beat still starts at the stored tick, so beats edited by hand afterwards play normally.
 
 `writeTrack()` frees all of a track's fill slots before writing: stock `Bank::resetBeat()` marks the beat inactive before looking up the fill's owner, so it never frees the slot, and the 32 slots per bank would run out after a few regenerates.
 
-Undo keeps one copy of every track's bank and its meta (`undoBanks`, in DTCM), plus track sources, locks and Euclid settings. History keeps the last 8 settings + seeds + salts + track sources (not the beats) and regenerates; Euclid tracks are left out.
+Undo keeps one copy of every track's bank and its meta (`undoBanks`, in the SDRAM plugin region), plus track sources, locks and Euclid settings. History keeps the last 8 settings + seeds + salts + track sources (not the beats) and regenerates; Euclid tracks are left out.
 
 **Track source**: each track remembers which engine made it (`SOURCE_GEN`, `SOURCE_GRIDS`, `SOURCE_EUCLID`); re-roll, history, EVOLVE and live edits regenerate it with that engine (`regenerate()`).
 

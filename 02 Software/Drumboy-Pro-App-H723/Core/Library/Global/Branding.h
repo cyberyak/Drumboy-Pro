@@ -7,7 +7,7 @@
 
 /* Build Label ------------------------------------------------------*/
 // Custom firmware identity: "<base>-cy.<build>", e.g. "1.01-cy.1" = stock
-// Randomwaves 1.01 (kVersionMajor/kVersionMinor in Global.h) + cyberyak
+// Randomwaves base version (kVersionMajor/kVersionMinor in Global.h) + cyberyak
 // build 1 (DRUMBOY_BUILD_NUMBER, from the VERSION file via CMake).
 // The label is drawn in the empty top-right corner of the screen while the
 // File menu is open, and cleared again when it closes.

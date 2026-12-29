@@ -19,6 +19,10 @@ static const int kMaxCatchUp = 64;                              // Updates fired
 
 static TIM_HandleTypeDef* const kTimers[] = {&htim4,  &htim5,  &htim6,  &htim7,  &htim8,  &htim12, &htim13,
                                              &htim14, &htim15, &htim16, &htim17, &htim23, &htim24};
+// Their interrupt lines: the firmware asks which one it is running in (__get_IPSR)
+static const int kTimerIrqs[] = {TIM4_IRQn,  TIM5_IRQn,  TIM6_DAC_IRQn, TIM7_IRQn,  TIM8_UP_TIM13_IRQn, TIM8_BRK_TIM12_IRQn, TIM8_UP_TIM13_IRQn,
+                                 TIM8_TRG_COM_TIM14_IRQn, TIM15_IRQn, TIM16_IRQn, TIM17_IRQn, TIM23_IRQn, TIM24_IRQn};
+static_assert(sizeof(kTimerIrqs) / sizeof(kTimerIrqs[0]) == sizeof(kTimers) / sizeof(kTimers[0]), "one interrupt line per timer");
 
 void startTimers() {
     std::thread([] {
@@ -53,7 +57,7 @@ void startTimers() {
                 while (cnt > tim->ARR && (tim->CR1 & TIM_CR1_CEN)) {
                     cnt -= tim->ARR + 1ULL;
                     tim->CNT = static_cast<uint32_t>(cnt);
-                    if (fired++ < kMaxCatchUp) runIsr([htim] { HAL_TIM_PeriodElapsedCallback(htim); });
+                    if (fired++ < kMaxCatchUp) runIsr([htim] { HAL_TIM_PeriodElapsedCallback(htim); }, kTimerIrqs[i]);
                     cnt = tim->CNT;                             // The callback may have reset the counter
                 }
                 if (cnt > tim->ARR) cnt = 0;

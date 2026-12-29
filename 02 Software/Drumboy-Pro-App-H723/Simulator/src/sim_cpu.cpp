@@ -19,12 +19,17 @@ static std::recursive_mutex irqMutex;
 static thread_local int isrDepth = 0;                           // > 0 while this thread runs an ISR
 static thread_local bool isrMasked = false;                     // PRIMASK as seen inside the ISR
 static thread_local bool threadMasked = false;                  // This (non-ISR) thread holds the lock via PRIMASK
+static thread_local uint32_t isrNumber = 0;                     // IPSR: exception number of the running ISR
+static const uint32_t kUnknownException = 0x1FF;                // An ISR whose source did not say which IRQ it is
 
-void runIsr(const std::function<void()>& handler) {
+void runIsr(const std::function<void()>& handler, int irq) {
     std::lock_guard<std::recursive_mutex> lock(irqMutex);
     isrDepth++;
     bool savedMask = isrMasked;
+    uint32_t savedNumber = isrNumber;
+    isrNumber = (irq >= 0) ? static_cast<uint32_t>(irq) + 16U : kUnknownException;
     handler();
+    isrNumber = savedNumber;
     isrMasked = savedMask;
     isrDepth--;
 }
@@ -58,6 +63,8 @@ void __enable_irq(void) {
     }
 }
 
+uint32_t __get_IPSR(void) { return isrDepth ? isrNumber : 0U; }
+
 uint32_t __get_PRIMASK(void) { return (isrDepth ? isrMasked : threadMasked) ? 1U : 0U; }
 
 void __set_PRIMASK(uint32_t priMask) {
@@ -72,5 +79,8 @@ void __WFI(void) { std::this_thread::yield(); }
 void __WFE(void) { std::this_thread::yield(); }
 
 void NVIC_SystemReset(void) { sim::restart(); }
+
+// stm32h7xx_it.c is not built here: its fault path (stop the audio DMA, reset) is a plain restart
+void faultReset(void) { sim::restart(); }
 
 }  // extern "C"

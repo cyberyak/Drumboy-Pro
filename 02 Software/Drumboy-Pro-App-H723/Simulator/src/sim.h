@@ -35,7 +35,7 @@ uint64_t nowUs();                                               // Monotonic tim
 [[noreturn]] void finish(int code);                             // Exit, removing the card clone
 
 // Interrupts (sim_cpu.cpp)
-void runIsr(const std::function<void()>& handler);              // Runs a HAL callback as an interrupt
+void runIsr(const std::function<void()>& handler, int irq = -1);  // Runs a HAL callback as an interrupt (irq: its IRQn, for __get_IPSR)
 void lockInterrupts();                                          // Simulator access to firmware state, like an ISR
 void unlockInterrupts();
 
@@ -56,7 +56,10 @@ struct LcdInfo {
 };
 LcdInfo lcdInfo();
 bool lcdScreenshot(const std::string& path);                    // PNG, as the screen is seen
-uint32_t lcdChecksum();                                         // Changes when the image changes
+struct LcdRect {
+    uint16_t x, y, width, height;
+};
+uint32_t lcdChecksum(const LcdRect* skip = nullptr);            // Changes when the image changes; skip leaves a rectangle out
 bool lcdCopyFrame(uint16_t* rgb565, uint16_t& width, uint16_t& height);  // Visible image (960x540 max); false = dark
 bool writePng(const std::string& path, uint32_t width, uint32_t height, const uint8_t* rgb);
 

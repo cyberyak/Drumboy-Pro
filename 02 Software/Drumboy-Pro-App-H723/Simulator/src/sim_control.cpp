@@ -138,7 +138,7 @@ static std::map<std::string, std::string> snapshot() {
     v["lcd.checksum"] = std::to_string(lcdChecksum());
     v["lcd.pixels"] = std::to_string(lcd.pixels);
 
-    AudioLevel level = audioLevel(200);
+    AudioLevel level = audioLevel(1000);                        // Two metronome periods at 120 BPM: a click always falls inside
     v["audio.blocks"] = std::to_string(audioBlocks());
     v["audio.peak"] = fmt("%.1f", std::max(level.peakDb[0], level.peakDb[1]));
     v["audio.rms"] = fmt("%.1f", std::max(level.rmsDb[0], level.rmsDb[1]));
@@ -271,12 +271,14 @@ std::string runCommand(const std::string& line) {
         return waitFor([want] { return menuName(controller.getMenu()) == want; }, num(1, 5000), "menu " + want);
     }
     if (cmd == "wait-stable") {
+        // The CPU / MEM box is a live meter of the host's audio load: it never settles, so it does not count
+        static const LcdRect kMeters = {kStatusBoxX, kStatusBoxY, kStatusBoxWidth, kStatusBoxHeight};
         uint32_t quietMs = num(0, 300);
-        uint32_t last = lcdChecksum();
+        uint32_t last = lcdChecksum(&kMeters);
         uint64_t since = nowUs();
         return waitFor(
             [&] {
-                uint32_t now = lcdChecksum();
+                uint32_t now = lcdChecksum(&kMeters);
                 if (now != last) {
                     last = now;
                     since = nowUs();

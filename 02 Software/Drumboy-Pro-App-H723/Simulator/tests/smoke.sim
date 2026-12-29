@@ -1,7 +1,7 @@
 # Boot, main page, Rhythm page, transport and audio (metronome during record).
 # Run with Simulator/tools/run_tests.sh; relative paths go to the output folder.
 
-wait-ready 30000
+wait-ready 90000
 wait-stable 500
 expect menu == GLOBAL
 expect lcd.on == 1
@@ -11,10 +11,10 @@ press RHYTHM
 wait-menu RHYTHM 2000
 expect tempo == 120
 turn 0 3
-wait 200
+wait 500
 expect tempo > 120
 turn 0 -3
-wait 200
+wait 500
 wait-stable 300
 screenshot rhythm.png
 

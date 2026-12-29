@@ -4,7 +4,8 @@
 
 #include <math.h>
 
-#include "Lcd.h"
+#include "Global.h"
+#include "lcd/Lcd.h"
 
 #ifndef PSY_FAST_SECTION
 #define PSY_FAST_SECTION __attribute__((section(".DTCMRAM")))  // Overridable for host-side tests

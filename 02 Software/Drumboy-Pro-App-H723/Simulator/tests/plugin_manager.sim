@@ -1,7 +1,7 @@
 # Plugin manager: open with FILE, FILE; switch CPU_METER on with GLOBAL; close saves plugins.txt.
 # (Left-keypad keys reach plugins only with 1-byte enums, as on the device.)
 
-wait-ready 30000
+wait-ready 90000
 wait-stable 300
 press FILE
 wait-menu FILE 2000

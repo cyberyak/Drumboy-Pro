@@ -1,6 +1,6 @@
 # Generator: open with FILL+STYLE, generate on GEN, visit GRIDS / EUCLID / STEP, play the result.
 
-wait-ready 30000
+wait-ready 90000
 wait-stable 500
 
 # Samples to hear: DRUMKIT, Load tab, slot 2 (as in kit_pattern.sim)

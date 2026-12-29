@@ -29,9 +29,7 @@ class Controller {
 
     bool power;
     bool lcdTest;
-
-    bool lcdActive;   // LCD has been initialized and switched on
-    bool flashDirty;  // application flash was erased/written but not verified
+    bool lcdOn;
 
    public:
 
@@ -54,21 +52,39 @@ class Controller {
     bool getLcdTest() { return lcdTest; }
     void setLcdTest(bool test_) { lcdTest = test_; }
 
-    void initialize();
-    void updateFirmware();
-    bool isApplicationValid();
+    void initialize(uint32_t fault_);
+    FwResult updateFirmware();
     void startApplication();
-    void haltNoApplication();
+
+    /* Boot Functions --------------------------------------- */
+
+    void boot_checkCpuFreqBoost();
+    void boot_waitForFirmware(SdResult cardResult_);
+    void boot_showInitFault(uint32_t fault_) __attribute__((noreturn));
+    void boot_showCardFormat();
+    bool app_isValid();
+    static bool image_vectorsValid(uint32_t stackPointer_, uint32_t resetVector_, uint32_t imageSize_);
+
+    /* Update File Functions -------------------------------- */
+
+    FwResult fw_readHeader(const char* name_, FwHeader& header_);
+    FwResult fw_findFile(char* name_, FwHeader& header_);
+    FwResult fw_stage(const char* name_, const FwHeader& header_);
+    FwResult fw_program(const FwHeader& header_);
+    void fw_archiveAll();
+    bool fw_jobPending();
+    bool fw_setJob(bool active_, const FwHeader& header_);
 
     /* Crc Functions ------------------------------------------ */
 
     uint32_t crc_update(uint32_t initial, const void* buf, uint32_t len);
+    bool crc_flashMatches(const FwHeader& header_);
 
     /* Flash Functions -------------------------------------- */
 
     uint32_t flash_getSector(uint32_t address);
-    uint32_t flash_eraseSector(uint32_t startSectorAddress, uint32_t byteSize);
-    uint32_t flash_writeData(uint32_t StartSectorAddress, uint32_t* data, uint32_t byteSize);
+    uint32_t flash_eraseRange(uint32_t startAddress, uint32_t byteSize);
+    uint32_t flash_writeData(uint32_t StartSectorAddress, const uint32_t* data, uint32_t wordSize);
     void flash_readData(uint32_t StartSectorAddress, uint32_t* data, uint32_t wordSize);
 
     /* Dac Functions ---------------------------------------- */
@@ -77,7 +93,8 @@ class Controller {
 
     /* Sd Functions ----------------------------------------- */
 
-    void sd_initialize();
+    SdResult sd_initialize();
+    void sd_release();
     SdResult sd_detect();
     SdResult sd_mount();
     SdResult sd_unmount();
@@ -90,6 +107,11 @@ class Controller {
     /* Lcd Functions ---------------------------------------- */
 
     void lcd_initialize();
+    void lcd_open();
+    void lcd_drawFwFrame(bool ok_, const char* title_);
+    void lcd_drawFwStatus(FwResult result_);
+    void lcd_drawNoFirmware(SdResult card_);
+    void lcd_drawFault(uint32_t fault_, const char* title_, const char* hint_);
 
     /* Interrupt Functions ---------------------------------- */
 

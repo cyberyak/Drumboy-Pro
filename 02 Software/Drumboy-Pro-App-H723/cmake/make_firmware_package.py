@@ -8,7 +8,8 @@ Same format as 02 Software/Firmware/Drumboy-Pro-Firmware-Builder.cpp:
     versionMinor  u16 LE
     payload size  u32 LE
     payload CRC32 u32 LE        (standard zlib CRC-32)
-    payload
+    payload                     (padded with 0xFF to whole 32-byte flash words, as the upstream builder does:
+                                 older bootloaders drop the last 1-3 bytes of a length that is not a multiple of 4)
 
 Copy the output to the SD card root; the bootloader picks up any file named
 Drumboy_Pro_Fw?*.bin on the next power-up.
@@ -19,7 +20,8 @@ import struct
 import zlib
 
 HEADER = b"RW_DRUMBOY_PRO_FIRMWARE "
-MAX_PAYLOAD = 917504  # Limit enforced by the bootloader (sectors 1-7)
+FLASH_WORD = 32       # STM32H723 flash programming unit
+MAX_PAYLOAD = 917440  # As the upstream builder: multiple of 32 below 917,468 (bootloader erase limit)
 
 
 def main():
@@ -36,8 +38,11 @@ def main():
     with open(args.source, "rb") as f:
         payload = f.read()
 
-    if not 0 < len(payload) < MAX_PAYLOAD:
-        parser.error(f"payload size {len(payload)} outside bootloader limit (1..{MAX_PAYLOAD - 1})")
+    if not payload:
+        parser.error("payload is empty")
+    payload += b"\xff" * (-len(payload) % FLASH_WORD)  # 0xFF = erased flash; size and CRC cover the padding
+    if len(payload) > MAX_PAYLOAD:
+        parser.error(f"payload size {len(payload)} over the bootloader limit ({MAX_PAYLOAD})")
 
     crc = zlib.crc32(payload) & 0xFFFFFFFF
     with open(args.target, "wb") as f:

@@ -2,7 +2,7 @@
 
 #ifdef DRUMBOY_PLUGINS
 
-#include "Lcd.h"
+#include "lcd/Lcd.h"
 #include "Profiler.h"
 
 // clang-format off

@@ -63,7 +63,7 @@ Simulator/tools/run_tests.sh              # every Simulator/tests/*.sim, prints 
 Simulator/tools/run_tests.sh card.img Simulator/tests/smoke.sim   # one test on another card
 ```
 
-Tests use their own card, `$DRUMBOY_SIM_TEST_CARD` (made from `$DRUMBOY_SD_BACKUP` on first run, so your playing card's plugins and files don't affect results), and each test runs on a throwaway clone of it (`--card-copy`). The log, screenshots and WAVs go to `build/Simulator/test-output/<test>/`.
+Tests use their own card, `$DRUMBOY_SIM_TEST_CARD` (made from `$DRUMBOY_SD_BACKUP` on first run, so your playing card's plugins and files don't affect results), and each test runs on a throwaway clone of it (`--card-copy`). Since stock V1.11 the card must hold the new system images (`System/Image/*.bmp` from `02 Software/Sd Card`): without them the firmware stops at the SD card alert and every test times out at `wait-ready`. The log, screenshots and WAVs go to `build/Simulator/test-output/<test>/`.
 
 ### Interactive (step by step, e.g. from an AI session)
 
@@ -87,7 +87,7 @@ One per line in a script, or one per argument to `simctl`. Each command replies 
 | `keys` | Key names: RESET PLAYSTOP(PLAY) REC ADD UP CLEAR LEFT CENTER RIGHT COPY DOWN PASTE MUTE FILL STYLE SONG FILE DRUMKIT MIXER RHYTHM METRONOME IO FILTER_0 FILTER_1 EQ EFFECT_0 EFFECT_1 REVERB LFO LAYER_INST LAYER_SONG KNOB, pads LAYER_0…LAYER_9 (or 0…9) |
 | `turn ENC DETENTS` | Encoder 0–7, negative = counter-clockwise; decoded by the firmware's own quadrature filter |
 | `button` | Function button (test mode) |
-| `wait MS`, `wait-ready`, `wait-menu NAME`, `wait-stable [quiet_ms]` | Waits: fixed time, main loop reached, menu shown, screen unchanged for quiet_ms |
+| `wait MS`, `wait-ready`, `wait-menu NAME`, `wait-stable [quiet_ms]` | Waits: fixed time, main loop reached, menu shown, screen unchanged for quiet_ms (the CPU / MEM meter box is left out) |
 | `screenshot PATH` | LCD as PNG (960×540) |
 | `window-screenshot PATH` | Whole panel window as PNG (with the window open) |
 | `record PATH MS`, `level [MS]` | Audio output as WAV (44.1 kHz, int32 stereo); peak/RMS in dBFS |
