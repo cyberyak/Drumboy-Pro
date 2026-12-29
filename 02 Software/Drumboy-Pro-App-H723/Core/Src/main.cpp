@@ -5,6 +5,7 @@
 #include "PluginHooks.h"
 #include "Profiler.h"
 #include "bdma.h"
+#include "crash_log.h"
 #include "dma.h"
 #include "fatfs.h"
 #include "fmc.h"
@@ -14,6 +15,8 @@
 #include "sdmmc.h"
 #include "tim.h"
 #include "usart.h"
+
+#include <cstdio>
 
 /* Extern Function Declarations ---------------------------------- */
 
@@ -125,6 +128,33 @@ __attribute__((section(".RAM_D2"))) uint8_t midiRxData;
 
 Controller controller;
 
+/* Crash record -------------------------------------------------- */
+
+static void crash_report() {
+    /// @brief Once at start-up, after the SD card is mounted: if the last run ended in a crash restart (crash_log.c: a
+    /// fault, a hang caught by a watchdog, a failed init), one line goes to the end of System/Crash.log, for example
+    /// "V1.11 HANG pc=0801A2B4 lr=0801A2B5 cfsr=00000000 hfsr=00000000 addr=00000000 count=1". pc is the address the
+    /// program was at (look it up in the .map / .elf of that build), count the crash restarts in a row before this
+    /// start. GLOBAL · ABOUT shows the same until power off. Without a card the record is only shown there.
+    CrashInfo crash;
+    if (!crash_take(&crash)) return;
+    if (!controller.sd.ready) return;
+
+    char line[112];
+    const int length = snprintf(line, sizeof(line), "V%u.%02u %s pc=%08lX lr=%08lX cfsr=%08lX hfsr=%08lX addr=%08lX count=%lu\r\n",
+                                (unsigned)kVersionMajor, (unsigned)kVersionMinor, crash_kindName(crash.kind),
+                                (unsigned long)crash.pc, (unsigned long)crash.lr, (unsigned long)crash.cfsr,
+                                (unsigned long)crash.hfsr, (unsigned long)crash.addr, (unsigned long)crash.count);
+    if ((length <= 0) || (length >= (int)sizeof(line))) return;
+
+    FIL file;
+    if (f_open(&file, "System/Crash.log", FA_OPEN_APPEND | FA_WRITE) == FR_OK) {
+        UINT written = 0;
+        f_write(&file, line, (UINT)length, &written);
+        f_close(&file);
+    }
+}
+
 int main() {
     // System Startup
     __disable_irq();
@@ -177,10 +207,17 @@ int main() {
 
     // Initialize Application
     controller.initialize();
-    if (controller.getMenu() != TEST_MENU) PLUGIN_INIT(controller);
+    crash_report();
+    if (controller.getMenu() != TEST_MENU) {
+        PLUGIN_INIT(controller);
+        // Watchdogs (crash_log.c): from here a main loop that stops coming round restarts the unit. Not in the
+        // hardware test, and only after the start-up SD work, which may take long.
+        watchdog_start();
+    }
 
     // Main Loop
     while (true) {
+        watchdog_feed();
         PROFILE_LOOP_BEGIN();
         controller.update();
         PROFILE_LOOP_END();

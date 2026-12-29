@@ -11,6 +11,7 @@
 #include <thread>
 
 #include "core_cm7.h"
+#include "crash_log.h"
 #include "sim.h"
 
 namespace sim {
@@ -82,5 +83,11 @@ void NVIC_SystemReset(void) { sim::restart(); }
 
 // stm32h7xx_it.c is not built here: its fault path (stop the audio DMA, reset) is a plain restart
 void faultReset(void) { sim::restart(); }
+
+// Core/Src/crash_log.c is not built here either: no crash record, no watchdogs
+int crash_take(CrashInfo*) { return 0; }
+const CrashInfo* crash_last(void) { return nullptr; }
+void watchdog_start(void) {}
+void watchdog_feed(void) {}
 
 }  // extern "C"

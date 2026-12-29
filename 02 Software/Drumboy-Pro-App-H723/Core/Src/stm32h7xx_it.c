@@ -20,6 +20,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "stm32h7xx_it.h"
+#include "crash_log.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 /* USER CODE END Includes */
@@ -100,13 +101,45 @@ static void I2C_ServiceOrphanedEvent(I2C_HandleTypeDef *hi2c, volatile I2C_Orpha
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 /* A fault, a clock failure or a failed init: stop the I2S DMA (the codec then gets silence instead of the last block
-   over and over) and restart the unit. Spinning here left a buzz and a hung panel. */
+   over and over) and restart the unit. Spinning here left a buzz and a hung panel.
+   2026-12-29: the reason is recorded first (crash_log.c) and read at the next start.
+
+   faultReset is what Error_Handler calls (main.cpp): the address recorded is the caller's. */
 void faultReset(void)
 {
-  __disable_irq();
-  DMA1_Stream2->CR &= ~DMA_SxCR_EN;
-  DMA1_Stream3->CR &= ~DMA_SxCR_EN;
-  NVIC_SystemReset();
+  crash_reset(CRASH_ERROR, ((uint32_t)__builtin_return_address(0)) & ~1UL, 0U);
+}
+
+/* Common entry of the four fault handlers, r1 = CrashKind. r0 = the exception stack frame (MSP or PSP, by
+   EXC_RETURN bit 2), then crash_fault(frame, kind), which records the address and restarts the unit.
+   A frame outside the main stack (RAM_D1 up to _estack) means the stack pointer itself is broken: the stack
+   is moved back to its top, so that the C code can run, and the frame is passed as 0 (no address). */
+__attribute__((naked, used)) void crash_entry(void)
+{
+  __asm volatile(
+    "tst   lr, #4                    \n"
+    "ite   eq                        \n"
+    "mrseq r0, msp                   \n"
+    "mrsne r0, psp                   \n"
+    "movw  r2, #:lower16:_estack     \n"
+    "movt  r2, #:upper16:_estack     \n"
+    "sub   r3, r2, #32               \n"
+    "cmp   r0, r3                    \n"
+    "bhi   1f                        \n"
+    "cmp   r0, #0x24000000           \n"
+    "bhs   2f                        \n"
+    "1:                              \n"
+    "msr   msp, r2                   \n"
+    "movs  r0, #0                    \n"
+    "2:                              \n"
+    "b     crash_fault               \n");
+}
+
+/* SysTick in C: frame is the stack frame of what SysTick interrupted (the software watchdog records its PC) */
+__attribute__((used)) void SysTick_Body(const uint32_t* frame)
+{
+  HAL_IncTick();
+  watchdog_tick(frame);
 }
 /* USER CODE END 0 */
 
@@ -156,68 +189,56 @@ void NMI_Handler(void)
   /* USER CODE END NonMaskableInt_IRQn 0 */
   HAL_RCC_NMI_IRQHandler();
   /* USER CODE BEGIN NonMaskableInt_IRQn 1 */
-  faultReset();  /* clock security: HSE lost */
+  crash_reset(CRASH_NMI, 0U, 0U);  /* clock security: HSE lost */
   /* USER CODE END NonMaskableInt_IRQn 1 */
 }
 
 /**
   * @brief This function handles Hard fault interrupt.
   */
-void HardFault_Handler(void)
+__attribute__((naked)) void HardFault_Handler(void)
 {
   /* USER CODE BEGIN HardFault_IRQn 0 */
-  faultReset();
+  /* Naked (no prologue: lr and sp are as the exception left them); records the crash and restarts,
+     see crash_entry above. The generated while (1) loop is gone: nothing comes back here. */
+  __asm volatile("movs r1, #1 \n b crash_entry \n");  /* CRASH_HARDFAULT */
   /* USER CODE END HardFault_IRQn 0 */
-  while (1)
-  {
-    /* USER CODE BEGIN W1_HardFault_IRQn 0 */
-    /* USER CODE END W1_HardFault_IRQn 0 */
-  }
 }
 
 /**
   * @brief This function handles Memory management fault.
   */
-void MemManage_Handler(void)
+__attribute__((naked)) void MemManage_Handler(void)
 {
   /* USER CODE BEGIN MemoryManagement_IRQn 0 */
-  faultReset();
+  /* Naked (no prologue: lr and sp are as the exception left them); records the crash and restarts,
+     see crash_entry above. The generated while (1) loop is gone: nothing comes back here. */
+  __asm volatile("movs r1, #2 \n b crash_entry \n");  /* CRASH_MEMMANAGE */
   /* USER CODE END MemoryManagement_IRQn 0 */
-  while (1)
-  {
-    /* USER CODE BEGIN W1_MemoryManagement_IRQn 0 */
-    /* USER CODE END W1_MemoryManagement_IRQn 0 */
-  }
 }
 
 /**
   * @brief This function handles Pre-fetch fault, memory access fault.
   */
-void BusFault_Handler(void)
+__attribute__((naked)) void BusFault_Handler(void)
 {
   /* USER CODE BEGIN BusFault_IRQn 0 */
-  faultReset();
+  /* Naked (no prologue: lr and sp are as the exception left them); records the crash and restarts,
+     see crash_entry above. The generated while (1) loop is gone: nothing comes back here. */
+  __asm volatile("movs r1, #3 \n b crash_entry \n");  /* CRASH_BUSFAULT */
   /* USER CODE END BusFault_IRQn 0 */
-  while (1)
-  {
-    /* USER CODE BEGIN W1_BusFault_IRQn 0 */
-    /* USER CODE END W1_BusFault_IRQn 0 */
-  }
 }
 
 /**
   * @brief This function handles Undefined instruction or illegal state.
   */
-void UsageFault_Handler(void)
+__attribute__((naked)) void UsageFault_Handler(void)
 {
   /* USER CODE BEGIN UsageFault_IRQn 0 */
-  faultReset();
+  /* Naked (no prologue: lr and sp are as the exception left them); records the crash and restarts,
+     see crash_entry above. The generated while (1) loop is gone: nothing comes back here. */
+  __asm volatile("movs r1, #4 \n b crash_entry \n");  /* CRASH_USAGEFAULT */
   /* USER CODE END UsageFault_IRQn 0 */
-  while (1)
-  {
-    /* USER CODE BEGIN W1_UsageFault_IRQn 0 */
-    /* USER CODE END W1_UsageFault_IRQn 0 */
-  }
 }
 
 /**
@@ -262,15 +283,18 @@ void PendSV_Handler(void)
 /**
   * @brief This function handles System tick timer.
   */
-void SysTick_Handler(void)
+__attribute__((naked)) void SysTick_Handler(void)
 {
   /* USER CODE BEGIN SysTick_IRQn 0 */
-
+  /* Naked: passes the interrupted stack frame to SysTick_Body (HAL_IncTick and the software watchdog),
+     which returns from the exception itself (lr is still EXC_RETURN). */
+  __asm volatile(
+    "tst   lr, #4        \n"
+    "ite   eq            \n"
+    "mrseq r0, msp       \n"
+    "mrsne r0, psp       \n"
+    "b     SysTick_Body  \n");
   /* USER CODE END SysTick_IRQn 0 */
-  HAL_IncTick();
-  /* USER CODE BEGIN SysTick_IRQn 1 */
-
-  /* USER CODE END SysTick_IRQn 1 */
 }
 
 /******************************************************************************/

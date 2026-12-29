@@ -27,6 +27,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "ff_gen_drv.h"
 #include "sd_diskio.h"
+#include "crash_log.h"
 
 #include <string.h>
 
@@ -239,6 +240,10 @@ static DRESULT SD_readOnce(BYTE lun, BYTE *buff, DWORD sector, UINT count)
   DRESULT res = RES_ERROR;
   (void)lun;
 
+  /* Card work is not a hang: a long file operation (a scan, a backup, a slow or failing card with its 2 s timeouts
+     and retries) keeps the watchdogs fed, once per attempt (crash_log.c) */
+  watchdog_feed();
+
   if (SD_CheckStatusWithTimeout(SD_TIMEOUT) < 0)
   {
     return res;
@@ -309,6 +314,8 @@ static DRESULT SD_writeOnce(BYTE lun, const BYTE *buff, DWORD sector, UINT count
 {
   DRESULT res = RES_ERROR;
   (void)lun;
+
+  watchdog_feed();  /* as SD_readOnce */
 
   if (SD_CheckStatusWithTimeout(SD_TIMEOUT) < 0)
   {

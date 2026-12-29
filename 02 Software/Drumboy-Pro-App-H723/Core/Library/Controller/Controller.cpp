@@ -1,5 +1,6 @@
 #include "Controller.h"
 #include "PluginHooks.h"
+#include "crash_log.h"
 #include "FileConvert.h"
 #include "ProductGraphs.h"
 #include "../Global/MenuIcon.h"
@@ -10578,6 +10579,25 @@ void Controller::lcd_drawAbout() {
     lcd.fillRect(kAboutSdBarX, barY, kAboutSdBarWidth, 3);
     lcd.setForeColor(CYAN);
     lcd.fillRect(kAboutSdBarX, barY, usedW, 3);
+
+    // 7. LAST RESTART: only when this run started after a crash restart (crash_log.c; also in System/Crash.log), one
+    // line under the rows, for example "HANG AT 0801A2B4": the kind, the address when known, X n for n in a row
+    const CrashInfo* crash = crash_last();
+    if (crash != nullptr) {
+        char text[40];
+        int n = snprintf(text, sizeof(text), "%s", crash_kindName(crash->kind));
+        if ((crash->pc != 0) && (n > 0) && (n < (int)sizeof(text))) n += snprintf(text + n, sizeof(text) - n, " AT %08lX", (unsigned long)crash->pc);
+        if ((crash->count > 1) && (n > 0) && (n < (int)sizeof(text))) snprintf(text + n, sizeof(text) - n, " X%lu", (unsigned long)crash->count);
+        const uint16_t y = kAboutRowY + (kAboutRows * kAboutRowPitch) + 14;
+        lcd.setFont(FONT_05x07);
+        lcd.setAlignment(LEFT);
+        lcd.setForeColor(GRAY_50);
+        lcd.drawText("LAST RESTART", 12, kAboutTextX, y);
+        lcd.setAlignment(RIGHT);
+        lcd.setForeColor(WHITE);
+        lcd.drawText(text, strlen(text), kAboutTextRightX, y);
+        lcd.setAlignment(LEFT);
+    }
 }
 
 void Controller::lcd_aboutIoValues(char (*v_)[24]) {
