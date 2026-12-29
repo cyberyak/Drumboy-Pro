@@ -134,6 +134,7 @@ static bool undoLocked[kGenTracks];
 static EuclidParams undoEuclid[kGenTracks];
 static uint8_t undoBank = 0;
 static bool undoValid = false;
+static bool undoBeforeEvolve = false;                                   // The undo copy is the bank as it was before EVOLVE began changing it
 
 /* Settings, History, Page State ------------------------------------*/
 
@@ -348,6 +349,7 @@ static void writeTrack(Controller& c, uint8_t track, uint8_t bank, const GenStep
 
 static void snapshot(Controller& c, uint8_t bank) {
     editOpen = false;  // The next knob edit starts a new undo step
+    undoBeforeEvolve = false;  // evolve() sets it again after its own snapshot
     for (uint8_t i = 0; i < kGenTracks; i++) {
         Layer& layer = PluginAccess::layer(c, i);
         undoBanks[i] = layer.bankLibrary[bank];
@@ -518,10 +520,31 @@ static void rerollSelected(Controller& c) {
     setStatus(false, "RE-ROLLED TRACK %02u (%s) - CLEAR = UNDO", selected + 1, kGenRoleNames[roleOf(selected)]);
 }
 
+static bool metaValid(Controller& c, uint8_t track, uint8_t bank, uint8_t beat);
+
+static uint16_t generatedMask(Controller& c, uint8_t bank) {
+    // Tracks that hold at least one generated step in this bank: a step record that still sits on its beat
+    uint16_t mask = 0;
+    for (uint8_t i = 0; i < kGenTracks; i++) {
+        int16_t last = PluginAccess::layer(c, i).bankLibrary[bank].lastActiveBeatNum;
+        for (int16_t k = 0; k <= last; k++) {
+            if (metaValid(c, i, bank, (uint8_t)k)) {
+                mask |= (1u << i);
+                break;
+            }
+        }
+    }
+    return mask;
+}
+
 static void evolve(Controller& c) {
     /// @brief Re-rolls the per-bar details of a few unlocked tracks (base groove stays), while playing.
+    /// Only tracks that hold generated steps are picked: a hand-made track, or any track of a project the Generator
+    /// never wrote into, has no step records and is left alone. The bank is copied for undo before the first change,
+    /// so CLEAR brings back the bank as it was before EVOLVE began (not just the last pair of tracks).
 
-    uint16_t candidates = unlockedMask() & ~sourceMask(SOURCE_EUCLID);
+    uint8_t bank = PluginAccess::activeBank(c);
+    uint16_t candidates = unlockedMask() & ~sourceMask(SOURCE_EUCLID) & generatedMask(c, bank);
     uint16_t mask = 0;
     uint32_t mutation[kGenTracks] = {};
     for (uint8_t n = 0; (n < kGenEvolveTracks) && candidates; n++) {
@@ -537,13 +560,17 @@ static void evolve(Controller& c) {
         }
     }
     if (mask == 0) return;
+    if (!undoBeforeEvolve || !undoValid || (undoBank != bank)) {
+        snapshot(c, bank);
+        undoBeforeEvolve = true;
+    }
     regenerate(c, mask, mutation);
-    if (open) setStatus(false, "EVOLVED %s%s", kGenRoleNames[roleOf(__builtin_ctz(mask))], (mask & (mask - 1)) ? " + 1 MORE TRACK" : "");
+    if (open) {
+        setStatus(false, "EVOLVED %s%s - CLEAR = UNDO", kGenRoleNames[roleOf(__builtin_ctz(mask))], (mask & (mask - 1)) ? " + 1 MORE TRACK" : "");
+    }
 }
 
 /* Live Edits (GRIDS / EUCLID knobs, STEP page) ---------------------*/
-
-static bool metaValid(Controller& c, uint8_t track, uint8_t bank, uint8_t beat);
 
 static void beginEdit(Controller& c) {
     // One undo step per run of knob edits (cleared by any other action, page or track change)

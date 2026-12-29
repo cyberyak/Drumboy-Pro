@@ -47,6 +47,8 @@ Generating overwrites the **current song bank in memory**. Nothing touches the S
 
 **EVOLVE**: while playing, every 4 or 8 bars two unlocked GEN or GRIDS tracks re-roll their per-bar details (ghosts, ratchets, extra hits) — the base groove stays. It keeps running with the page closed.
 
+EVOLVE only picks tracks that hold generated steps in the active bank. A track you made by hand, and every track of a project the Generator never wrote into, is left alone. **CLEAR** undoes it: the bank goes back to how it was before EVOLVE began changing it (all rounds, not just the last one). EVOLVE is saved with the project and switched off by File → NEW, by CLEAR of the loaded slot and by loading a project without Generator data.
+
 ### GRIDS page
 
 Kick, snare and hat tracks from a map of drum patterns — the idea of Mutable Instruments' *Grids* and the OXI One drum generator, with our own pattern data (Grids' data is GPL and isn't used).
@@ -152,7 +154,7 @@ Probability and exact velocity don't fit the stock beat format, so they are kept
 
 `writeTrack()` frees all of a track's fill slots before writing (up to V1.10 stock `Bank::resetBeat()` never freed the slot, and the 32 slots per bank ran out after a few regenerates; V1.11 fixed that, the reset here is kept as a safe start).
 
-Undo keeps one copy of every track's bank and its meta (`undoBanks`, in the SDRAM plugin region), plus track sources, locks and Euclid settings. History keeps the last 8 settings + seeds + salts + track sources (not the beats) and regenerates; Euclid tracks are left out.
+Undo keeps one copy of every track's bank and its meta (`undoBanks`, in the SDRAM plugin region), plus track sources, locks and Euclid settings. EVOLVE takes that copy once, before its first change (`undoBeforeEvolve`); any other undoable action, an undo or a bank change starts a new one. A track counts as generated when at least one step record still sits on its beat (`generatedMask()`). History keeps the last 8 settings + seeds + salts + track sources (not the beats) and regenerates; Euclid tracks are left out.
 
 **Track source**: each track remembers which engine made it (`SOURCE_GEN`, `SOURCE_GRIDS`, `SOURCE_EUCLID`); re-roll, history, EVOLVE and live edits regenerate it with that engine (`regenerate()`).
 
