@@ -42,6 +42,7 @@ const uint8_t  kGenEvolveTracks                     = 2;                // Track
 const uint8_t  kGenHistorySize                      = 8;
 const uint16_t kGenSongStepsMax                     = 12 * 48;          // 12 bars of 12/4
 const uint32_t kGenLiveMs                           = 80;               // GRIDS / EUCLID knobs: regenerate at most this often
+const uint8_t  kGenRatchetPatternMax                = kFillBasicPattern4; // Ratchets of 2 / 3 / 4 hits = BASIC patterns 0 / 1 / 2
 
 // File extension block: [payload][crc32][payload length]["CYBX"] after the stock EOF marker
 const char     kGenBlockMagic[4]                    = {'C', 'Y', 'B', 'X'};
@@ -49,6 +50,10 @@ const uint8_t  kGenBlockVersion                     = 2;                // 2: co
 const uint16_t kGenBlockMaxPayload                  = 32768;
 
 // clang-format on
+
+// Stock V1.11 fill numbering (file format 2): type 0 = OFF (one hit), type 1 = BASIC, whose patterns start at
+// BASIC_2. Before V1.11 BASIC was type 0 and its patterns started with FLAT / GHOST / MUTED.
+static_assert((kFillTypeOff == 0) && (kFillTypeBasic == 1) && (kFillBasicPattern4 == 2), "ratchets: BASIC_2 / 3 / 4 must be BASIC patterns 0 / 1 / 2");
 
 /* Controller Access (friend of Controller) -------------------------*/
 
@@ -724,62 +729,41 @@ static bool metaValid(Controller& c, uint8_t track, uint8_t bank, uint8_t beat) 
     return (beat <= b.lastActiveBeatNum) && b.beatLibrary[beat].getActive() && (b.beatLibrary[beat].getStartInterval() == m.tick);
 }
 
-static void restoreTiming(Controller& c, uint8_t track, uint8_t bank) {
-    /// @brief After a File load, puts generated beats back at their saved ticks. The stock loader
-    /// re-quantizes every beat (layerSong_setBeat), which drops swing/humanize, stretches ratchets to
-    /// the next beat and moves the beats off the ticks their probability/velocity are keyed to.
+static void attachLoaded(Controller& c, uint8_t track, uint8_t bank) {
+    /// @brief After a File load, ties the saved step records to the loaded beats. The stock loader (V1.11) puts
+    /// every beat back at its saved tick with its LEVEL, fill and per-beat synth data (NOTE / GATE / ARP / TUNE),
+    /// so the beats are NOT rebuilt here: rebuilding them from start + fill alone wiped all of that.
+    /// A record stays only when a loaded beat starts exactly on its tick; the rest (beat deleted, moved or past
+    /// the song end) is dropped. One thing is put back: a generated ratchet fits in one 16th, as writeTrack()
+    /// made it (the file does not hold where a beat ends, so the loader runs it up to the next beat).
 
-    struct Slot {
-        bool active, generated;
-        uint16_t start;
-        uint8_t type, pattern, time, level;
-    } slots[kBeatLibrarySize];
+    StepMeta saved[kBeatLibrarySize];
+    memcpy(saved, meta[track][bank], sizeof(saved));
+    for (uint8_t k = 0; k < kBeatLibrarySize; k++) meta[track][bank][k] = {0, 0, 0, COND_NONE};
 
     Bank& b = PluginAccess::layer(c, track).bankLibrary[bank];
-    uint16_t song = PluginAccess::songInterval(c);
-    int32_t previous = -1;
-    for (uint8_t k = 0; k < kBeatLibrarySize; k++) {
-        const Beat& beat = b.beatLibrary[k];
-        StepMeta& m = meta[track][bank][k];
-        Slot& slot = slots[k];
-        slot = {beat.getActive(), false, beat.getStartInterval(), beat.getFillType(), beat.getFillPattern(), beat.getFillTime(), beat.getFillLevel()};
-        if (slot.active && (m.probability != 0)) {
-            // The loaded beat is the saved one if quantizing moved it by less than half a step
-            int16_t moved = (int16_t)(slot.start - m.tick);
-            if ((moved > -(int16_t)(kGenTicksPerStep / 2)) && (moved < (int16_t)(kGenTicksPerStep / 2)) && (m.tick < song)) {
-                slot.start = m.tick;
-                slot.generated = true;
-            }
-        }
-        if (!slot.generated) m = {0, 0, 0, COND_NONE};
-        if (slot.active) {
-            if ((int32_t)slot.start <= previous) return;  // Order changed (quantize collision): keep the stock load
-            previous = slot.start;
-        }
-    }
+    for (int16_t k = 0; k <= b.lastActiveBeatNum; k++) {
+        Beat& beat = b.beatLibrary[k];
+        if (!beat.getActive()) continue;
+        uint16_t start = beat.getStartInterval();
 
-    uint32_t primask = __get_PRIMASK();
-    __disable_irq();
-    for (uint8_t k = 0; k < kBeatLibrarySize; k++) b.resetBeat(k);
-    for (BeatFill& fill : b.beatFillLibrary) fill.reset();
-    for (uint8_t k = 0; k < kBeatLibrarySize; k++) {
-        const Slot& slot = slots[k];
-        if (!slot.active) continue;
-        uint16_t next = song;
-        for (uint8_t j = k + 1; j < kBeatLibrarySize; j++) {
-            if (slots[j].active) {
-                next = slots[j].start;
-                break;
-            }
+        // The record of this beat: the same slot as saved, unless the loader dropped a beat before it
+        int16_t from = ((saved[k].probability != 0) && (saved[k].tick == start)) ? k : -1;
+        for (uint8_t j = 0; (from < 0) && (j < kBeatLibrarySize); j++) {
+            if ((saved[j].probability != 0) && (saved[j].tick == start)) from = j;
         }
-        // Generated ratchets fit in one 16th, as written by writeTrack(); everything else runs to the next beat
-        bool ratchet = slot.generated && (slot.type == 0) && (slot.pattern >= 3) && (slot.pattern <= 5);
-        uint16_t end = (ratchet && (next - slot.start > kGenTicksPerStep)) ? slot.start + kGenTicksPerStep : next;
-        b.setBeat(k, slot.start, end);
-        b.setBeatFill(k, slot.type, slot.pattern, slot.time, slot.level);
+        if (from < 0) continue;
+        meta[track][bank][k] = saved[from];
+
+        bool ratchet = (beat.getFillType() == kFillTypeBasic) && (beat.getFillPattern() <= kGenRatchetPatternMax);
+        if (ratchet && (beat.getEndInterval() > start) && ((uint16_t)(beat.getEndInterval() - start) > kGenTicksPerStep)) {
+            uint32_t primask = __get_PRIMASK();
+            __disable_irq();  // The play timer reads the fill steps
+            beat.setEndInterval(start + kGenTicksPerStep);
+            b.setBeatFill((uint8_t)k, beat.getFillType(), beat.getFillPattern(), beat.getFillTime(), beat.getFillLevel());
+            __set_PRIMASK(primask);
+        }
     }
-    PluginAccess::recalculate(c, track, bank);
-    __set_PRIMASK(primask);
 }
 
 static void saveBlock(FIL& file) {
@@ -932,23 +916,23 @@ static void loadBlock(FIL& file, const char* path, bool songLoaded) {
         roleOverride[i] = ((roles[i] >= -1) && (roles[i] < ROLE_COUNT)) ? roles[i] : -1;
     }
 
-    // 4. RECORDS, THEN THE SAVED TIMING FOR EVERY BANK THAT HAS GENERATED BEATS
+    // 4. RECORDS, THEN TIE THEM TO THE LOADED BEATS IN EVERY BANK THAT HAS GENERATED BEATS
     uint8_t touched[kGenTracks] = {};                                   // Bit per bank
     for (uint16_t n = 0; r.ok && (n < records); n++) {
         uint8_t record[8] = {};
         r.get(record, (version >= 2) ? 8 : 7);
         uint8_t t = record[0], b = record[1], k = record[2];
         if (!r.ok || (t >= kGenTracks) || (b >= kBankLibrarySize) || (k >= kBeatLibrarySize) || (record[3] == 0)) continue;
-        // Not checked with metaValid() here: the stock loader moved the beats, restoreTiming() drops stale entries
+        // Not checked with metaValid() here: attachLoaded() ties the records to the loaded beats and drops stale ones
         meta[t][b][k] = {(uint16_t)(record[5] | (record[6] << 8)), record[3], record[4], (uint8_t)((record[7] < COND_COUNT) ? record[7] : COND_NONE)};
         touched[t] |= (1u << b);
     }
     f_close(&file);
     for (uint8_t t = 0; t < kGenTracks; t++) {
         for (uint8_t b = 0; b < kBankLibrarySize; b++) {
-            if (touched[t] & (1u << b)) restoreTiming(c, t, b);
+            if (touched[t] & (1u << b)) attachLoaded(c, t, b);
         }
-        if (touched[t]) lanesToRedraw |= (1u << t);  // The loader drew these lanes before the restore
+        if (touched[t]) lanesToRedraw |= (1u << t);  // The loader drew these lanes before the records were read
     }
 }
 
