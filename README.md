@@ -1,6 +1,6 @@
 # Drumboy Pro: cyberyak firmware
 
-Custom firmware for the [Randomwaves Drumboy Pro](https://www.randomwaves.io) groovebox, built on the official open-source firmware. It adds a pattern generator, a plugin system with a built-in manager, audio-reactive visuals and a desktop simulator. With every plugin switched off it behaves exactly like stock.
+Custom firmware for the [Randomwaves Drumboy Pro](https://www.randomwaves.io) groovebox, built on the official open-source firmware. It adds a pattern generator, a plugin system with a built-in manager and a desktop simulator. With every plugin switched off it behaves exactly like stock.
 
 **Latest release:** [1.01-cy.9](https://github.com/cyberyak/Drumboy-Pro/releases/latest) · [Install guide](docs/getting-started.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
 
@@ -12,8 +12,8 @@ Custom firmware for the [Randomwaves Drumboy Pro](https://www.randomwaves.io) gr
 |---|---|
 | ![Pattern generator, GRIDS page](docs/images/generator_grids.png) | ![Pattern generator, STEP page with trig conditions](docs/images/generator_step.png) |
 | **Pattern generator:** style-based patterns (GEN), a Grids-style X/Y map (GRIDS), Euclidean rhythms (EUCLID), and per-beat trig conditions, probability and level (STEP). Undo, history, EVOLVE, and everything is saved with your File. | **Trig conditions** in the style of Elektron and OXI: A:B, FILL, FIRST, PRE and their opposites. They work on generated and hand-made beats. |
-| ![Plugin & Firmware Manager](docs/images/manager_plugins.png) | ![Psychedelic visualizer](docs/images/visual_1.png) |
-| **Plugin & Firmware Manager:** switch plugins on and off, and install any firmware from the SD card, stock included, without a computer. | **Psychedelic visualizer:** full-screen visuals that react to the music, with 8 knobs to shape them. The sequencer keeps playing. |
+| ![Plugin & Firmware Manager, plugins page](docs/images/manager_plugins.png) | ![Plugin & Firmware Manager, firmware page](docs/images/manager_firmware.png) |
+| **Plugin & Firmware Manager:** switch plugins on and off without editing files on the card. | **Firmware page:** install any firmware from the SD card, stock included, without a computer. |
 
 Also:
 - **Desktop simulator** for macOS: the real firmware with the front panel, sound and scripted tests. See [Simulator](docs/simulator.md).

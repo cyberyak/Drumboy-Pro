@@ -42,7 +42,6 @@ Firmware/
 ```
 cpu_meter = off        # Audio and main-loop CPU load (green line, top-left)
 hook_monitor = off     # Developer view of step/note/key/encoder/MIDI events (cyan line)
-psychedelic = off      # Full-screen evolving psychedelic visuals (show mode: manager -> SELECT)
 ```
 
 Changes apply after a restart. A missing file, or a plugin that isn't listed, means off. The easiest way to switch plugins is the [manager](features.md#plugin--firmware-manager), which rewrites this file for you. The pattern generator and the manager are part of the firmware and always available.
@@ -67,4 +66,3 @@ Other left-keypad indices: RESET 0, PLAY/STOP 1, REC 2, UP 4, CLEAR 5, LEFT 6, R
 | Close the generator | **FILL + STYLE** or **FILE** |
 | Open the Plugin & Firmware Manager | **FILE**, then **FILE** again |
 | Switch a plugin on/off (then restart) | Manager → **GLOBAL** |
-| Start the visualizer | Manager → `psychedelic` → **SELECT**; **FILE** ends it |

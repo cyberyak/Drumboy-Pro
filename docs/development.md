@@ -70,7 +70,7 @@ To release:
 |---|---|
 | Flash | Application 896 KB (the bootloader is in sector 0) |
 | RAM_D1 (320 KB) | ~95% used by stock. Avoid new large buffers here |
-| DTCM (128 KB) | Since stock V1.10 filled by the DSP state (about 5 KB left), CPU only (no DMA). Only small, speed-critical plugin tables: `__attribute__((section(".DTCMRAM")))` |
+| DTCM (128 KB) | Since stock V1.10 filled by the DSP state (about 8 KB left), CPU only (no DMA). Only small, speed-critical plugin tables: `__attribute__((section(".DTCMRAM")))` |
 | SDRAM (16 MB) | Samples, system images. 224 KB at 0xC0F80000 are the fork's plugin region for large tables: `__attribute__((section(".SDRAM_PLUGIN")))` |
 | Audio CPU | 29.9% average / 32.2% peak measured with 10 tracks and effects |
 

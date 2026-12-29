@@ -1,5 +1,5 @@
 # Screenshots for docs/images: drumkit 2, a generated pattern and every page the docs show.
-# Run by docs_screenshots.sh, which first switches the CPU meter and the visualizer on.
+# Run by docs_screenshots.sh, which first switches the CPU meter on.
 
 wait-ready 90000
 wait-stable 500
@@ -55,7 +55,7 @@ wait-menu FILE 2000
 wait 500
 screenshot file_menu.png
 
-# Manager (both pages), then show mode: psychedelic -> SELECT
+# Manager (both pages)
 press FILE
 wait 500
 expect manager == 1
@@ -63,19 +63,6 @@ screenshot manager_plugins.png
 press RIGHT
 wait 500
 screenshot manager_firmware.png
-press LEFT
-wait 300
-press DOWN
-press DOWN
-press ADD
-wait 4000
-screenshot visual_1.png
-turn 0 2
-wait 4000
-screenshot visual_2.png
-turn 0 1
-wait 4000
-screenshot visual_3.png
 press FILE
 wait 800
 press PLAYSTOP

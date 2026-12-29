@@ -62,4 +62,4 @@ Each test runs on a throwaway copy of the test card. Logs, screenshots and recor
 Simulator/tools/docs_screenshots.sh      # writes docs/images/*.png
 ```
 
-It works on a throwaway copy of your playing card. It switches the CPU meter and the visualizer on, then runs `Simulator/tools/docs_screenshots.sim` (headless) and `docs_panel.sim`, which briefly opens the window for `simulator_panel.png`. Run it again whenever a screen in the docs changes.
+It works on a throwaway copy of your playing card. It switches the CPU meter on, then runs `Simulator/tools/docs_screenshots.sim` (headless) and `docs_panel.sim`, which briefly opens the window for `simulator_panel.png`. Run it again whenever a screen in the docs changes.

@@ -13,7 +13,6 @@ User-facing overview: [Features](../../../../docs/features.md); all docs: [docs/
 | `BuiltinPlugins.cpp` | Registration list | this page |
 | `CpuMeter.cpp` | `cpu_meter` | [CpuMeter.md](CpuMeter.md) |
 | `HookMonitor.cpp` | `hook_monitor` | [HookMonitor.md](HookMonitor.md) |
-| `Psychedelic.cpp` | `psychedelic` (show mode) | [Psychedelic.md](Psychedelic.md) |
 | `Manager.cpp/.h` | Plugin & Firmware Manager, show mode | [Manager.md](Manager.md) |
 | `Generator.cpp/.h` | Pattern generator page, file block | [Generator.md](Generator.md) |
 | `PatternGen.cpp/.h` | Pattern engine (pure logic, host-testable) | [Generator.md](Generator.md#engine-patterngen) |
@@ -165,8 +164,8 @@ pluginHost_register(builtin_stepFlash());
 
 - **Where to draw:** the top strip (y 0–20) is empty in every stock layout: line y=6 (CPU meter) and y=16 (hook monitor, messages). Elsewhere you will fight the stock UI's redraws — use show mode instead.
 - **Draw only what changed.** The LCD is a 16-bit bit-banged bus; full-screen redraws take tens of ms.
-- **Time per frame:** the main loop also runs the stock UI. Keep `onFrame` to a few ms; show mode may use more (Psychedelic adapts its block size to stay smooth).
-- **Memory:** RAM_D1 is ~95% full, and since stock V1.10 the DSP state fills DTCM too (about 5 KB left). Small, speed-critical tables can still go to DTCM: `static float table[N] __attribute__((section(".DTCMRAM")));`. DTCM is CPU-only: never hand it to DMA (FatFs, LCD DMA). Large tables go to the plugin region in SDRAM (224 KB at 0xC0F80000, `STM32H723ZGTX_FLASH.ld`): `__attribute__((section(".SDRAM_PLUGIN")))`. It is slower than DTCM and not usable before the FMC is up, so no objects with constructors there. Neither section is zeroed at boot: initialise in `onStart`.
+- **Time per frame:** the main loop also runs the stock UI. Keep `onFrame` to a few ms; show mode may use more (measure the frame and adapt the detail to stay smooth).
+- **Memory:** RAM_D1 is ~95% full, and since stock V1.10 the DSP state fills DTCM too (about 8 KB left). Small, speed-critical tables can still go to DTCM: `static float table[N] __attribute__((section(".DTCMRAM")));`. DTCM is CPU-only: never hand it to DMA (FatFs, LCD DMA). Large tables go to the plugin region in SDRAM (224 KB at 0xC0F80000, `STM32H723ZGTX_FLASH.ld`): `__attribute__((section(".SDRAM_PLUGIN")))`. It is slower than DTCM and not usable before the FMC is up, so no objects with constructors there. Neither section is zeroed at boot: initialise in `onStart`.
 - **SD card:** the host borrows `controller.sd.file`; don't add another `FIL` (4 KB each). Never access the card from `onEvent` during playback-critical paths if avoidable.
 - **Names:** stock `Global.h` defines many globals (e.g. `sinTable`); prefix yours.
 - **Interrupts:** never call plugin code from a hook directly; push an event. Hooks that run in interrupts (`AUDIO_TAP`, `BEAT_GATE`) must be tiny and allocation-free.

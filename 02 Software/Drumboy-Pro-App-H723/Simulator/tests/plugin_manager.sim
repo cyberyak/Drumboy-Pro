@@ -14,10 +14,9 @@ press CENTER
 wait 200
 expect plugin.cpu_meter == off,on
 press DOWN
-press DOWN
 press CENTER
 wait 200
-expect plugin.psychedelic == off,on
+expect plugin.hook_monitor == off,on
 screenshot manager.png
 press FILE
 wait 800

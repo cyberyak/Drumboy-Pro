@@ -51,7 +51,7 @@ A plugin whose `canShow()` returns true can take over the **show canvas**: the 1
 - **FILE** ends it: `onShowEnd()`, then the rows are redrawn with the background image and the stock `lcd_drawLayerTab()`, and the manager closes.
 - The sequencer keeps playing; `lcd_update()` is paused (`PLUGIN_SCREEN_CAPTURED`).
 
-Implementing it: see [Psychedelic.md](Psychedelic.md) and the [plugin guide](README.md).
+No built-in plugin has a show mode now (the `psychedelic` visualizer was removed in 1.11 to free DTCM). Implementing one: override `canShow()`, `onShowStart()`, `onShowFrame()` and `onShowEnd()` from `Plugin.h`; see the [plugin guide](README.md).
 
 ## Implementation notes
 

@@ -10,6 +10,9 @@ Custom Drumboy Pro firmware by cyberyak (fork of [Randomwaves/Drumboy-Pro](https
 
 ## [Unreleased]
 
+### Removed
+- **`psychedelic`** visualizer plugin. On stock 1.11 the DSP state fills DTCM, and the visualizer's sine table and palette (4.6 KB) no longer fit comfortably beside it. Show mode stays in the plugin API; a `psychedelic = ...` line left in `plugins.txt` is ignored.
+
 ## [1.01-cy.9]
 
 First release with the desktop simulator, the generator pages (GRIDS, EUCLID, STEP) and safety fixes ported from [daupuck/Drumboy-Pro-Moffe-Edition](https://github.com/daupuck/Drumboy-Pro-Moffe-Edition). It has none of the KeyStep FX work, which stays on `feature/keystep-fx`.

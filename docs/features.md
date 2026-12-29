@@ -4,7 +4,6 @@ A tour of what the cyberyak firmware adds to the stock Drumboy Pro. All screensh
 
 - [Pattern generator](#pattern-generator): GEN, GRIDS, EUCLID and STEP pages
 - [Plugin & Firmware Manager](#plugin--firmware-manager)
-- [Psychedelic visualizer](#psychedelic-visualizer)
 - [CPU Meter and Hook Monitor](#cpu-meter-and-hook-monitor)
 - [Plugin host](#plugin-host)
 - [Fixes](#fixes)
@@ -48,19 +47,9 @@ Press **FILE** to open the File menu, then press **FILE** again. The manager dra
 | Plugins page | Firmware page |
 |---|---|
 | ![Manager, plugins page](images/manager_plugins.png) | ![Manager, firmware page](images/manager_firmware.png) |
-| **GLOBAL** switches a plugin on or off, and the change applies after a restart. **SELECT** starts a plugin's show mode. Closing the manager saves `Plugins/plugins.txt`. | Lists the update files in the card's `Firmware/` folder. Press **GLOBAL** twice: the manager checks the file (header and CRC), copies it to the card root and restarts, and the bootloader installs it. Use it to switch between cyberyak builds and stock. |
+| **GLOBAL** switches a plugin on or off, and the change applies after a restart. **SELECT** starts a plugin's show mode, if it has one (no built-in plugin does). Closing the manager saves `Plugins/plugins.txt`. | Lists the update files in the card's `Firmware/` folder. Press **GLOBAL** twice: the manager checks the file (header and CRC), copies it to the card root and restarts, and the bootloader installs it. Use it to switch between cyberyak builds and stock. |
 
 Reference: [Manager.md](../02%20Software/Drumboy-Pro-App-H723/Core/Plugin/Manager.md).
-
-## Psychedelic visualizer
-
-Full-screen visuals that keep evolving and react to the audio, drawn over the track area while the sequencer keeps playing. Switch `psychedelic` on, restart, then go to the manager, select `psychedelic` and press **SELECT**. **FILE** returns to the normal screen.
-
-| | | |
-|---|---|---|
-| ![Visualizer](images/visual_1.png) | ![Visualizer](images/visual_2.png) | ![Visualizer](images/visual_3.png) |
-
-The 8 knobs control MODE (AUTO, JULIA, PLASMA, WARP, KALEIDO), SPEED, ZOOM, COLOUR, DETAIL, REACTION, SYMMETRY and PALETTE. Reference: [Psychedelic.md](../02%20Software/Drumboy-Pro-App-H723/Core/Plugin/Psychedelic.md).
 
 ## CPU Meter and Hook Monitor
 

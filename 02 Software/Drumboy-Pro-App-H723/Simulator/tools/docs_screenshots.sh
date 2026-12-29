@@ -4,7 +4,7 @@
 #   docs_screenshots.sh [card image]
 #
 # Works on a throwaway copy of the card ($DRUMBOY_SIM_CARD by default, see
-# sim_env.sh): switches the cpu_meter and psychedelic plugins on, then runs
+# sim_env.sh): switches the cpu_meter plugin on, then runs
 # docs_screenshots.sim and docs_panel.sim, which write the PNGs straight into
 # docs/images.
 
@@ -26,7 +26,7 @@ SIMCTL=("$SIM_DIR/tools/simctl" --socket "$WORK/sim.sock")
 "$BIN" --card "$WORK/card.img" --headless --delay-scale 0.2 --control "$WORK/sim.sock" --out "$WORK" >/dev/null 2>&1 &
 "${SIMCTL[@]}" wait-ready "wait-stable 300" "press FILE" "wait-menu FILE 2000" "wait 300" "press FILE" "wait 500" "expect manager == 1" >/dev/null
 cursor=0
-for entry in 0:cpu_meter 2:psychedelic; do
+for entry in 0:cpu_meter; do
     row="${entry%%:*}" id="${entry#*:}"
     while [ "$cursor" -lt "$row" ]; do "${SIMCTL[@]}" "press DOWN" >/dev/null; cursor=$((cursor + 1)); done
     saved="$("${SIMCTL[@]}" "get plugin.$id" | sed 's/^ok //; s/.*,//')"
