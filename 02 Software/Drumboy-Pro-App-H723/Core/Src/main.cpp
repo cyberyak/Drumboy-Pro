@@ -449,6 +449,26 @@ void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef* hi2c) {
 }
 
 void HAL_I2C_ErrorCallback(I2C_HandleTypeDef* hi2c) {
+    // Randomwaves/Drumboy-Pro issue 1, the cause. A bus error, an overrun or a lost arbitration comes through the error
+    // interrupt, and there the HAL ends the transfer (state READY, XferISR NULL) without stopping its DMA: I2C_ITError
+    // aborts the DMA only when PreviousState is set, and after a good transfer it is NONE. The keypad's receive DMA
+    // stayed armed, and when its last byte arrived I2C_DMAMasterReceiveCplt turned the STOP interrupt on with no transfer
+    // to service it, so the interrupt fired forever. Stop the DMA here, before it can complete.
+    // When the HAL did abort the DMA itself, the streams are no longer busy and this does nothing.
+    // Modelled on MiguelMoraleja/Drumboy-Pro db641a41 (MIT). Not confirmed on a device yet.
+    CLEAR_BIT(hi2c->Instance->CR1, I2C_CR1_RXDMAEN | I2C_CR1_TXDMAEN);
+    DMA_HandleTypeDef* const dmas[2] = {hi2c->hdmarx, hi2c->hdmatx};
+    for (DMA_HandleTypeDef* dma : dmas) {
+        if ((dma != nullptr) && (HAL_DMA_GetState(dma) == HAL_DMA_STATE_BUSY)) {
+            // Its end, error or abort must not reach the I2C handle any more: the transfer is already reported as failed.
+            // The next HAL_I2C_Mem_Read_DMA installs all three again.
+            dma->XferCpltCallback = nullptr;
+            dma->XferErrorCallback = nullptr;
+            dma->XferAbortCallback = nullptr;
+            HAL_DMA_Abort_IT(dma); // the stream stops; its own interrupt then only frees the DMA handle
+        }
+    }
+
     // Keypad reads are the only interrupt/DMA transfers on I2C3 (the DAC uses blocking calls)
     if (hi2c->Instance == I2C3) controller.interruptKeypadI2cError();
 }

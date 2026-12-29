@@ -90,6 +90,10 @@ void HAL_GPIO_TogglePin(GPIO_TypeDef* GPIOx, uint16_t GPIO_Pin) { GPIOx->ODR ^= 
 
 HAL_StatusTypeDef HAL_DMA_Init(DMA_HandleTypeDef* hdma) { return HAL_OK; }
 HAL_StatusTypeDef HAL_DMA_DeInit(DMA_HandleTypeDef* hdma) { return HAL_OK; }
+// For HAL_I2C_ErrorCallback in main.cpp, which stops a DMA stream left running. Nothing here calls that callback, and no
+// stream ever runs: transfers finish inside the call.
+HAL_DMA_StateTypeDef HAL_DMA_GetState(const DMA_HandleTypeDef* hdma) { return HAL_DMA_STATE_READY; }
+HAL_StatusTypeDef HAL_DMA_Abort_IT(DMA_HandleTypeDef* hdma) { return HAL_OK; }
 
 /* Timers -------------------------------------------------------- */
 
