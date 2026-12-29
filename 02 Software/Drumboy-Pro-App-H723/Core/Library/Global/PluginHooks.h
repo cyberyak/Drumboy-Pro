@@ -50,6 +50,7 @@ void pluginHost_beatGate(uint8_t layer, uint8_t bank, uint8_t beatNum, uint16_t 
 void pluginHost_beatColor(Lcd& lcd, uint8_t layer, uint8_t bank, uint8_t beatNum, uint16_t startInterval);
 void pluginHost_fileSaved(FIL& file);
 void pluginHost_fileLoaded(FIL& file, const char* path, bool songLoaded);
+void pluginHost_projectReset();
 
 // Knobs on plugin pages (generator, manager, show mode): the stock page underneath may set its bottom
 // knobs to the slow on/off resolution (6 steps), which made generator knobs 5-8 need 3x more turning.
@@ -77,6 +78,8 @@ const uint8_t kPluginEncoderResolution = 2;                     // = ENC_RES_F, 
 // Files: append / read the cyberyak extension block (generator data) after the stock EOF marker.
 #define PLUGIN_FILE_SAVE(file_)                     pluginHost_fileSaved(file_)
 #define PLUGIN_FILE_LOADED(file_, path_, ok_)       pluginHost_fileLoaded((file_), (path_), (ok_))
+// The project in RAM was blanked (File > NEW, or CLEAR of the loaded slot): plugin data of the old song must go too.
+#define PLUGIN_PROJECT_RESET()                      pluginHost_projectReset()
 
 #else
 
@@ -93,6 +96,7 @@ const uint8_t kPluginEncoderResolution = 2;                     // = ENC_RES_F, 
 #define PLUGIN_BEAT_COLOR(lcd_, layer_, bank_, beat_, start_)   ((void)0)
 #define PLUGIN_FILE_SAVE(file_)                     ((void)0)
 #define PLUGIN_FILE_LOADED(file_, path_, ok_)       ((void)0)
+#define PLUGIN_PROJECT_RESET()                      ((void)0)
 
 #endif
 

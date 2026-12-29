@@ -94,6 +94,7 @@ All are macros in `PluginHooks.h` that compile to nothing (or to a constant) in 
 | `PLUGIN_BEAT_COLOR(lcd, layer, bank, beat, start)` | `lcd_drawBeat` | Generated steps: tick colour by probability |
 | `PLUGIN_FILE_SAVE(file)` | `sd_saveFile`, after `EOF` | Append the CYBX block |
 | `PLUGIN_FILE_LOADED(file, path, ok)` | `sd_loadFile` | Read the CYBX block |
+| `PLUGIN_PROJECT_RESET()` | `resetProjectState` (File → NEW, CLEAR of the loaded slot) | Drop the plugin data of the blanked project |
 
 Adding a hook: add the macro in both branches of `PluginHooks.h`, call it from the stock code, then rebuild the `Stock` preset and check the binary is still identical to the official one.
 

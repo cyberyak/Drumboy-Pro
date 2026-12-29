@@ -153,6 +153,7 @@ struct GenSettings {
 };
 
 static GenSettings settings = {{STYLE_TECHNO, 60, 30, 50, 20, 60, 40, 20, 4, 1, 0}, {}, 2, {25, 0, {60, 60, 60}, 0}, {}};
+const EuclidParams kGenEuclidDefault = {16, 4, 0, RATE_16, 110, 0, 100};  // E(4,16) on 16ths
 static EuclidParams euclid[kGenTracks];
 static uint8_t evolveChoice = 0;
 static bool locked[kGenTracks];
@@ -203,13 +204,36 @@ static void ensureState() {
     for (uint8_t i = 0; i < kGenTracks; i++) {
         roleOverride[i] = -1;
         locked[i] = false;
-        euclid[i] = {16, 4, 0, RATE_16, 110, 0, 100};
+        euclid[i] = kGenEuclidDefault;
         gateLastStart[i] = 0xFFFF;
         loopCount[i] = 0;
         gatePlay[i] = true;
         gateGain[i] = 1.0f;
     }
     stateReady = true;
+}
+
+static void resetSong() {
+    /// @brief Everything that belongs to one song goes back to its power-on state. Called when the project in RAM is
+    /// blanked (File > NEW, CLEAR of the loaded slot) and at the start of every File load, so nothing of the song
+    /// before leaks into the next one: a step record would give its probability / condition / gain to a hand-made
+    /// beat on the same slot and tick, CLEAR would paste a bank of the old song, EVOLVE would stay armed.
+    /// Kept: the GEN / GRIDS knob values, seed and the settings history (they change no beat by themselves).
+
+    ensureState();
+    memset(meta, 0, sizeof(meta));
+    undoValid = false;
+    editOpen = false;
+    livePending = 0;
+    evolveChoice = 0;
+    evolveBarCount = 0;
+    for (uint8_t i = 0; i < kGenTracks; i++) {
+        locked[i] = false;
+        roleOverride[i] = -1;
+        settings.source[i] = SOURCE_GEN;
+        euclid[i] = kGenEuclidDefault;
+    }
+    dirty = true;
 }
 
 /* Helpers ----------------------------------------------------------*/
@@ -814,10 +838,10 @@ static void saveBlock(FIL& file) {
 }
 
 static void loadBlock(FIL& file, const char* path, bool songLoaded) {
-    // 1. A NEWLY LOADED SONG STARTS WITHOUT GENERATED-STEP DATA
-    ensureState();
-    memset(meta, 0, sizeof(meta));
-    undoValid = false;
+    // 1. A NEWLY LOADED SONG STARTS WITHOUT ANYTHING OF THE SONG BEFORE
+    // Step records, undo, EVOLVE, locks, track sources, roles and Euclid patterns; the block (if any) sets them below.
+    // A file without a valid block (stock or hand-made project, damaged or newer block) keeps this clean state.
+    resetSong();
     if (!songLoaded) return;
     Controller& c = controller;
 
@@ -1330,6 +1354,10 @@ void pluginHost_fileSaved(FIL& file) {
 
 void pluginHost_fileLoaded(FIL& file, const char* path, bool songLoaded) {
     loadBlock(file, path, songLoaded);
+}
+
+void pluginHost_projectReset() {
+    resetSong();
 }
 
 #endif

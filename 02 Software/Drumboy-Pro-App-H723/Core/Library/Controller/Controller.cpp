@@ -12633,6 +12633,10 @@ void Controller::resetProjectState() {
     effect_reset(0);
     effect_reset(1);
     reverb_reset();
+
+    // 6. PLUGIN DATA RESET
+    // Fork: step records, undo and per-song plugin settings belong to the project that was just blanked.
+    PLUGIN_PROJECT_RESET();
 }
 
 void Controller::file_loadSelect() {
