@@ -809,7 +809,10 @@ static void attachLoaded(Controller& c, uint8_t track, uint8_t bank) {
     }
 }
 
-static void saveBlock(FIL& file) {
+static bool saveBlock(FIL& file) {
+    /// @brief Appends the block after the stock EOF. False when any write failed or came back short (card full,
+    /// card error): the caller then fails the whole save, so the slot keeps its last complete file.
+
     ensureState();
     Controller& c = controller;
 
@@ -854,14 +857,12 @@ static void saveBlock(FIL& file) {
         }
     }
 
-    // 4. TRAILER
+    // 4. TRAILER (crc and length of the payload only; written through put() for its checks)
     uint32_t crc = w.crc, length = w.length;
-    UINT written = 0;
-    if (w.ok) {
-        f_write(&file, &crc, sizeof(crc), &written);
-        f_write(&file, &length, sizeof(length), &written);
-        f_write(&file, kGenBlockMagic, sizeof(kGenBlockMagic), &written);
-    }
+    w.put(&crc, sizeof(crc));
+    w.put(&length, sizeof(length));
+    w.put(kGenBlockMagic, sizeof(kGenBlockMagic));
+    return w.ok;
 }
 
 static void loadBlock(FIL& file, const char* path, bool songLoaded) {
@@ -1375,8 +1376,8 @@ void pluginHost_beatColor(Lcd& lcd, uint8_t layer, uint8_t bank, uint8_t beatNum
     }
 }
 
-void pluginHost_fileSaved(FIL& file) {
-    saveBlock(file);
+bool pluginHost_fileSaved(FIL& file) {
+    return saveBlock(file);
 }
 
 void pluginHost_fileLoaded(FIL& file, const char* path, bool songLoaded) {

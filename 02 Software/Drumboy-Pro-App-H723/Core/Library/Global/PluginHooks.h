@@ -48,7 +48,7 @@ bool pluginHost_keyPassesThrough(uint8_t keypad, uint8_t key);
 void pluginHost_audioTap(const uint32_t* interleaved, uint16_t frames);
 void pluginHost_beatGate(uint8_t layer, uint8_t bank, uint8_t beatNum, uint16_t startInterval, int8_t micro, float& volume);
 void pluginHost_beatColor(Lcd& lcd, uint8_t layer, uint8_t bank, uint8_t beatNum, uint16_t startInterval);
-void pluginHost_fileSaved(FIL& file);
+bool pluginHost_fileSaved(FIL& file);                           // False: the block is not complete, the save must fail
 void pluginHost_fileLoaded(FIL& file, const char* path, bool songLoaded);
 void pluginHost_projectReset();
 
@@ -76,6 +76,7 @@ const uint8_t kPluginEncoderResolution = 2;                     // = ENC_RES_F, 
 // Generated steps: beat tick colour by probability (lcd_drawBeat, non-selected beats).
 #define PLUGIN_BEAT_COLOR(lcd_, layer_, bank_, beat_, start_)   pluginHost_beatColor((lcd_), (layer_), (bank_), (beat_), (start_))
 // Files: append / read the cyberyak extension block (generator data) after the stock EOF marker.
+// PLUGIN_FILE_SAVE gives false when the block could not be written in full; the caller must then fail the save.
 #define PLUGIN_FILE_SAVE(file_)                     pluginHost_fileSaved(file_)
 #define PLUGIN_FILE_LOADED(file_, path_, ok_)       pluginHost_fileLoaded((file_), (path_), (ok_))
 // The project in RAM was blanked (File > NEW, or CLEAR of the loaded slot): plugin data of the old song must go too.
@@ -94,7 +95,7 @@ const uint8_t kPluginEncoderResolution = 2;                     // = ENC_RES_F, 
 #define PLUGIN_AUDIO_TAP(buffer_, frames_)          ((void)0)
 #define PLUGIN_BEAT_GATE(layer_, bank_, beat_, start_, micro_, volume_) ((void)0)
 #define PLUGIN_BEAT_COLOR(lcd_, layer_, bank_, beat_, start_)   ((void)0)
-#define PLUGIN_FILE_SAVE(file_)                     ((void)0)
+#define PLUGIN_FILE_SAVE(file_)                     (true)
 #define PLUGIN_FILE_LOADED(file_, path_, ok_)       ((void)0)
 #define PLUGIN_PROJECT_RESET()                      ((void)0)
 

@@ -184,7 +184,7 @@ Payload (version 2, little-endian; version 1 lacks the marked fields and has 7-b
 | 2 | record count |
 | 8 × count | records: track, bank, beat, probability, gain ×100, tick (u16), condition (**v2**) |
 
-Only beats with valid meta are written (generated beats and beats edited on the STEP page). A block from a newer firmware version is skipped with a message.
+Only beats with valid meta are written (generated beats and beats edited on the STEP page). Every write of the block is checked (`saveBlock()` returns `false` on an error or a short write, as on a full card); `sd_saveFile` then reports a failed save and the atomic save keeps the slot's previous file, instead of showing OK for a file whose Generator data is cut off. A block from a newer firmware version is skipped with a message.
 
 Loading (`PLUGIN_FILE_LOADED`): everything that belongs to one song is reset first (`resetSong()`: the meta table, undo, EVOLVE, locks, track sources, role overrides, Euclid patterns), then the trailer is looked for in the last 12 bytes. If the magic matches and the length is sane (≤ 32 KB), the CRC is checked over the payload first and only then parsed. A CRC mismatch shows `FILE: GENERATOR DATA DAMAGED - BEATS LOADED WITHOUT PROBABILITY` and the beats load as plain beats. An unknown version is ignored. A file without a valid block therefore leaves the Generator clean: nothing of the song before stays armed.
 

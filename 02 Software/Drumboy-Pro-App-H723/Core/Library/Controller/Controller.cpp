@@ -6866,7 +6866,9 @@ SdResult Controller::sd_saveFile(uint8_t fileNum_) {
                 if (errorCount == 0) {
                     if ((f_write(&sd.file, eof, strlen(eof), &sd.byteswritten) == FR_OK) && (sd.byteswritten == strlen(eof))) {
                         result = SD_OK;
-                        PLUGIN_FILE_SAVE(sd.file);  // Extension block after the stock EOF (stock loaders ignore it)
+                        // Extension block after the stock EOF (stock loaders ignore it). A block that is cut short would
+                        // load as a song without its generator data, so the save fails and the slot keeps the old file.
+                        if (!PLUGIN_FILE_SAVE(sd.file)) result = SD_ERROR;
                     }
                 }
             }
