@@ -339,7 +339,7 @@ static void drawPanel(SDL_Renderer* r, SDL_Texture* art, SDL_Texture* lcd, int a
     }
 
     text(r, 12, 10,
-         "Keys: shortcut in each key's corner, or click.  Knobs: drag, scroll, or hold Option and move.  Cmd-R: power cycle.",
+         "Keys: shortcut in each key's corner, or click.  Knobs: drag, scroll, or Option + move.  Cmd-R: power cycle.  Gamepad: see README.",
          {170, 170, 170, 255});
 }
 
@@ -350,6 +350,7 @@ int windowRun() {
         fprintf(stderr, "sim: SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
+    gamepadWindowInit();
     const int logicalW = static_cast<int>(kCrop.w * kUnits), logicalH = static_cast<int>(kCrop.h * kUnits);
     SDL_Window* window = SDL_CreateWindow("Drumboy Pro Simulator", logicalW, logicalH, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
@@ -480,6 +481,17 @@ int windowRun() {
                     }
                     break;
                 }
+
+                default:
+                    if (gamepadWindowEvent(e)) {                // The title says which controller plays and its layer
+                        static std::string shown;
+                        std::string badge = gamepadBadge();
+                        if (badge != shown) {
+                            shown = badge;
+                            SDL_SetWindowTitle(window, badge.empty() ? "Drumboy Pro Simulator" : ("Drumboy Pro Simulator - " + badge).c_str());
+                        }
+                    }
+                    break;
             }
         }
 

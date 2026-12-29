@@ -90,6 +90,9 @@ static std::map<std::string, std::string> snapshot() {
         if (m.second) held += std::string(held.empty() ? "" : ",") + m.first;
     }
     v["keys.held"] = held.empty() ? "none" : held;
+    v["gamepad.pads"] = std::to_string(gamepadCount());
+    v["gamepad.keys"] = gamepadKeys();
+    v["gamepad.layer"] = gamepadLayer();
 
     // Current song bank: active beats per track, F (fill) and M (mute) per track
     std::string beats, fills, mutes, hashes;
@@ -185,6 +188,7 @@ static bool compare(const std::string& actual, const std::string& op, const std:
 static const char* kHelp =
     "ok commands: "
     "press KEY[+KEY...] [hold_ms] | down KEY | up KEY | turn ENC(0-7) DETENTS | button | "
+    "gamepad [status | press BUTTON[+BUTTON...] [hold_ms] | down BUTTON | up BUTTON | axis AXIS VALUE | plug | unplug | map | bind LINE | load FILE | reset | buttons] | "
     "wait MS | wait-ready [timeout_ms] | wait-menu NAME [timeout_ms] | wait-stable [quiet_ms] [timeout_ms] | "
     "screenshot PATH | window-screenshot PATH | record PATH MS | level [ms] | state | get FIELD | dump-track N | expect FIELD OP VALUE | keys | warnings | restart | quit [code]";
 
@@ -239,6 +243,7 @@ std::string runCommand(const std::string& line) {
         sleepMs(30);
         return "ok";
     }
+    if (cmd == "gamepad") return gamepadCommand(args);
     if (cmd == "keys") {
         std::string out = "ok";
         for (const std::string& k : panelKeyNames()) out += " " + k;

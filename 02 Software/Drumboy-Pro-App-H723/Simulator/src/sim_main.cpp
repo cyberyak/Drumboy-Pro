@@ -74,6 +74,9 @@ static void usage(const char* argv0) {
     printf("  --delay-scale F    multiply HAL_Delay by F (e.g. 0.1 skips most of the boot animation)\n");
     printf("  --window           show the panel window (default unless --script or --run-ms is given)\n");
     printf("  --headless         no window and no sound\n");
+    printf("  --gamepad-map FILE gamepad mapping, default gamepad.txt beside the card images\n");
+    printf("                     ($DRUMBOY_SIM_DATA or ~/Library/Application Support/DrumboySim) if it exists\n");
+    printf("  --print-gamepad-map  print the built-in gamepad mapping, as a file to start from\n");
 }
 
 static bool parseArgs(int argc, char** argv) {
@@ -95,6 +98,12 @@ static bool parseArgs(int argc, char** argv) {
             sim::options.window = 1;
         } else if (!strcmp(argv[i], "--headless")) {
             sim::options.window = 0;
+        } else if (!strcmp(argv[i], "--gamepad-map") && hasValue) {
+            sim::options.gamepadMap = argv[++i];
+        } else if (!strcmp(argv[i], "--print-gamepad-map")) {
+            fputs(sim::gamepadDefaultMap().c_str(), stdout);
+            fflush(stdout);
+            _Exit(0);
         } else if (!strcmp(argv[i], "--delay-scale") && hasValue) {
             sim::options.delayScale = strtof(argv[++i], nullptr);
         } else {

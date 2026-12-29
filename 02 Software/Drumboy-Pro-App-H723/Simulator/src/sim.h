@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+union SDL_Event;
+
 namespace sim {
 
 struct Options {
@@ -19,6 +21,7 @@ struct Options {
     float delayScale = 1.0f;                                    // HAL_Delay multiplier (< 1 boots faster)
     int window = -1;                                            // 1 = panel window, 0 = headless, -1 = window unless scripted
     uint32_t runMs = 0;                                         // Stop after this time, 0 = run forever
+    std::string gamepadMap;                                     // Gamepad mapping file, empty = gamepad.txt in the data folder
 };
 
 extern Options options;
@@ -80,6 +83,18 @@ uint16_t panelLedOutputs(uint8_t address7);                     // LED expander 
 void panelFuncButton(bool down);
 std::vector<std::string> panelKeyNames();
 std::string panelLedsJson();
+
+// Gamepad (sim_gamepad.cpp)
+void gamepadWindowInit();                                       // Starts SDL's gamepad support (window only)
+bool gamepadWindowEvent(const SDL_Event& event);                // true = it was a gamepad event
+std::string gamepadName();                                      // First connected controller, empty = none
+std::string gamepadLayer();                                     // Main, Left, Right, Both (shoulder buttons held)
+std::string gamepadBadge();                                     // "DualSense: Main", empty = no controller
+int gamepadCount();
+std::string gamepadKeys();                                      // Panel keys the gamepad holds down, "none"
+std::string gamepadCommand(const std::vector<std::string>& args);  // `gamepad ...`: feeds inputs without a controller
+std::string gamepadDefaultMap();                                // Built-in mapping as mapping file text
+std::string gamepadMapPath();                                   // Mapping file that is read at start
 
 // Audio (sim_audio.cpp)
 void audioStart();                                              // Called when the firmware starts I2S DMA

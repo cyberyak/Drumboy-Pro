@@ -1,0 +1,131 @@
+# Gamepad: the built-in mapping drives the panel. No controller is needed:
+# `gamepad` feeds button and stick inputs into the mapping.
+# Buttons by position: south = Bottom (Cross), west = Left (Square), lb / rb = L1 / R1, lt / rt = L2 / R2.
+
+wait-ready 90000
+wait-stable 500
+gamepad reset
+expect gamepad.keys == none
+expect gamepad.layer == Main
+
+# The shoulder buttons pick the layer and press nothing themselves
+gamepad down lb
+expect gamepad.layer == Left
+expect gamepad.keys == none
+gamepad down rb
+expect gamepad.layer == Both
+gamepad up lb
+expect gamepad.layer == Right
+gamepad up rb
+expect gamepad.layer == Main
+expect keys.held == none
+
+# Right layer: R1 + D-pad down is RHYTHM
+gamepad press rb+dpdown
+wait-menu RHYTHM 2000
+expect gamepad.keys == none
+
+# Main layer: Left (Square) is PLAY/STOP (the firmware plays the bar out before it stops)
+gamepad press west
+wait 500
+expect play == 1
+gamepad press west
+wait 3000
+expect play == 0
+
+# Left stick X nudges knob 1 (tempo on this page): right is up, left is down, and the value stays
+expect tempo == 120
+gamepad axis lx 1
+wait 400
+gamepad axis lx 0
+wait 500
+expect tempo > 120
+gamepad axis lx -1
+wait 900
+gamepad axis lx 0
+wait 500
+expect tempo < 120
+# Inside the dead zone nothing turns
+gamepad axis lx 0.08
+wait 300
+gamepad axis lx 0
+expect tempo < 120
+# A pushed stick keeps its knob when the layer changes: L1 would make it knob 5
+# (tempo is first run down to its lower limit, 40, so the check starts from a known value)
+gamepad axis lx -1
+wait 6000
+gamepad axis lx 0
+wait 500
+expect tempo == 40
+gamepad axis lx 1
+wait 100
+gamepad down lb
+wait 2000
+gamepad axis lx 0
+gamepad up lb
+wait 500
+expect tempo > 55
+wait-stable 300
+screenshot rhythm.png
+
+# A held button holds its panel key (L2 = MUTE, a Drumboy modifier), in every layer
+gamepad down lt
+expect gamepad.keys == MUTE
+expect keys.held == MUTE
+gamepad up lt
+expect gamepad.keys == none
+expect keys.held == none
+gamepad down rb
+gamepad down rt
+expect gamepad.keys == FILL
+gamepad up rt
+gamepad up rb
+
+# Main layer walks the DRUMKIT page: Load tab, slot 2, SELECT asks, SELECT confirms
+gamepad press rb+dpup
+wait-menu DRUMKIT 2000
+gamepad press dpright
+gamepad press dpup
+gamepad press south
+wait-stable 300
+expect alert == 1
+gamepad press south
+wait 1000
+wait-stable 500 20000
+
+# Left layer: L1 + D-pad left is pad 1, and it sounds
+gamepad press lb+dpleft
+level 200
+expect audio.peak > -40
+
+# A pad stays down until its own button is released, whatever happens to L1
+gamepad down lb
+gamepad down west
+expect gamepad.keys == LAYER_6
+gamepad up lb
+expect gamepad.keys == LAYER_6
+gamepad up west
+expect gamepad.keys == none
+
+# A trigger presses half way down and lets go clearly below that
+gamepad axis rt 0.4
+expect gamepad.keys == none
+gamepad axis rt 0.8
+expect gamepad.keys == FILL
+gamepad axis rt 0.4
+expect gamepad.keys == FILL
+gamepad axis rt 0
+expect gamepad.keys == none
+
+# A binding can be changed while running; reset brings the built-in mapping back
+gamepad bind north = MUTE+FILL
+gamepad down north
+expect gamepad.keys == FILL,MUTE
+expect keys.held == MUTE,FILL
+gamepad reset
+expect gamepad.keys == none
+expect keys.held == none
+gamepad down north
+expect gamepad.keys == REC
+gamepad up north
+warnings

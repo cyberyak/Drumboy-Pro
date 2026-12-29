@@ -1,6 +1,6 @@
 # Drumboy Pro simulator
 
-Runs the real firmware on macOS so changes can be checked without flashing: as a visual panel you play with keyboard and mouse, or headless, driven by a script or a socket (by you or an AI assistant). Each run boots the firmware, then presses keys, turns encoders, takes screenshots, records audio and checks state. Jira epic DRUMB-29; MIDI comes later.
+Runs the real firmware on macOS so changes can be checked without flashing: as a visual panel you play with keyboard, mouse or a gamepad, or headless, driven by a script or a socket (by you or an AI assistant). Each run boots the firmware, then presses keys, turns encoders, takes screenshots, records audio and checks state. Jira epic DRUMB-29; MIDI comes later.
 
 ## Build
 
@@ -55,6 +55,47 @@ The window shows the official panel drawing (`01 Hardware/Drawing/Drumboy Pro Gr
 
 SONG and KNOB are assigned to the bottom-left and bottom-right keys by keypad wiring; swap them in `src/sim_window.cpp` if the device disagrees.
 
+## Gamepad
+
+The first supported controller is the Sony DualSense (PS5), over Bluetooth or USB, and the built-in mapping is laid out for it. Any other controller SDL3 knows (DualShock, Xbox, Switch Pro, 8BitDo …) works with the same mapping, because buttons are taken by position. Connect it before or after the simulator starts. The window title shows the controller and the layer, for example `Drumboy Pro Simulator - DualSense: Main`, and losing the controller releases whatever it held. Keyboard and mouse keep working beside it. The window does not need to be in front.
+
+Buttons are named by position, with the DualSense name in brackets. On an Xbox pad Bottom, Right, Left, Top are A, B, X, Y, L1 / R1 are LB / RB, and Create / Options are View / Menu.
+
+| DualSense | Main (no shoulder button) | Left (L1 held) | Right (R1 held) | Both (L1 + R1 held) |
+|---|---|---|---|---|
+| D-pad left, up, right, down | LEFT, UP, RIGHT, DOWN | Pads 1, 2, 3, 4 | FILE, DRUMKIT, MIXER, RHYTHM | EQ, EFFECT 1, EFFECT 2, REVERB |
+| Left (Square), Top (Triangle), Right (Circle), Bottom (Cross) | PLAY/STOP, REC, GLOBAL, SELECT | Pads 7, 8, 9, 10 | METRONOME, IO, FILTER 1, FILTER 2 | LFO, LAYER INST, LAYER SONG, KNOB |
+| Create, Options | CLEAR, STYLE | Pads 5, 6 | as Main | as Left |
+| L2, R2 (triggers) | MUTE, FILL | the same | the same | the same |
+| L3, R3 (stick clicks) | COPY, PASTE | as Main | SONG, RESET | as Right |
+| Touchpad click, mic button | SONG, RESET | the same | the same | the same |
+| Left stick ↔, ↕; right stick ↔, ↕ | Knobs 1, 2; 3, 4 | Knobs 5, 6; 7, 8 | as Main | as Left |
+
+- **Layers:** the two shoulder buttons pick the layer: none is Main, L1 is Left (the pads), R1 is Right (page keys), both is Both (more page keys). The shoulder buttons do nothing else.
+- **Changing layer never presses or turns anything.** A button keeps its key until that button is released, and a pushed stick keeps its knob until it is back in the middle, whatever happens to L1 and R1 meanwhile.
+- **Chords** work as on the panel: hold L2 (MUTE), then L1 + D-pad up mutes pad 2.
+- **Sticks nudge:** pushing turns the knob, further is faster (up to 30 detents a second, and the firmware accelerates fast turns as it does on the device). Letting go leaves the value where it is. Right and up turn clockwise. Only the stronger axis of a stick turns, so a sideways push does not move the other knob. The first 12% of travel does nothing.
+- **Not mapped:** the PS button, back paddles, and the panel's function button (test mode). Two keys that share a gamepad button (UP and pad 2, say) cannot be held together from the pad. macOS can keep the PS and Create buttons for itself (Launchpad, screen capture); if Create does not arrive, give CLEAR and pad 5 another button in the mapping file.
+
+### Changing the mapping
+
+The mapping is a text file read at start: `--gamepad-map FILE`, or else `gamepad.txt` in `$DRUMBOY_SIM_DATA` (`~/Library/Application Support/DrumboySim/gamepad.txt`) if it exists. It is applied on top of the built-in mapping, so it only needs the lines that differ. `DrumboySim --print-gamepad-map` prints the built-in mapping with every input name, as a file to start from.
+
+```
+# gamepad.txt
+north    = PLAYSTOP          # a button presses a panel key (names as `keys` lists them)
+lb+north = MUTE+LAYER_7      # with L1 held: several keys at once
+lx       = knob 1 -10        # stick axis: knob 1-8, then detents per second (negative reverses)
+start    = none              # switch a binding off
+deadzone = 0.2               # stick travel that is ignored, 0-1 (default 0.12)
+trigger  = 0.5               # L2 / R2 travel that counts as pressed (default 0.5)
+rate     = 30                # knob rate for bindings without their own (default 30)
+```
+
+`clear` on a line of its own drops every binding above it, for a mapping written from scratch. Buttons before the last `+` have to be held first; of the bindings that fit, the one with the most held buttons wins. A line that does not parse is reported on stderr with its line number and skipped.
+
+To try a line without restarting: `simctl --socket sim.sock "gamepad bind north = PLAYSTOP"`, and `gamepad reset` or `gamepad load FILE` to go back. `gamepad map` shows what is in force.
+
 ## Test
 
 ```sh
@@ -87,17 +128,20 @@ One per line in a script, or one per argument to `simctl`. Each command replies 
 | `keys` | Key names: RESET PLAYSTOP(PLAY) REC ADD UP CLEAR LEFT CENTER RIGHT COPY DOWN PASTE MUTE FILL STYLE SONG FILE DRUMKIT MIXER RHYTHM METRONOME IO FILTER_0 FILTER_1 EQ EFFECT_0 EFFECT_1 REVERB LFO LAYER_INST LAYER_SONG KNOB, pads LAYER_0…LAYER_9 (or 0…9) |
 | `turn ENC DETENTS` | Encoder 0–7, negative = counter-clockwise; decoded by the firmware's own quadrature filter |
 | `button` | Function button (test mode) |
+| `gamepad press BUTTON[+BUTTON…] [hold_ms]`, `gamepad down\|up BUTTON`, `gamepad axis lx\|ly\|rx\|ry\|lt\|rt VALUE` | Gamepad input through the mapping, no controller needed (`gamepad press rb+dpdown`); axis values are -1…1, triggers 0…1 |
+| `gamepad status\|map\|buttons`, `gamepad bind LINE`, `gamepad load FILE`, `gamepad reset` | Connected pads, layer and held keys; the mapping in force; input names; change the mapping at run time |
+| `gamepad plug` / `gamepad unplug` | With the window open: attach / remove a virtual controller, so the commands above go through SDL like a real one |
 | `wait MS`, `wait-ready`, `wait-menu NAME`, `wait-stable [quiet_ms]` | Waits: fixed time, main loop reached, menu shown, screen unchanged for quiet_ms (the CPU / MEM meter box is left out) |
 | `screenshot PATH` | LCD as PNG (960×540) |
 | `window-screenshot PATH` | Whole panel window as PNG (with the window open) |
 | `record PATH MS`, `level [MS]` | Audio output as WAV (44.1 kHz, int32 stereo); peak/RMS in dBFS |
-| `state`, `get FIELD` | JSON: menu, play, record, tempo, layer, bank, alert, lcd.*, audio.*, leds |
+| `state`, `get FIELD` | JSON: menu, play, record, tempo, layer, bank, alert, lcd.*, audio.*, leds, gamepad.pads, gamepad.keys, gamepad.layer |
 | `expect FIELD OP VALUE` | Assertion, OP is `== != < <= > >=` (`expect menu == RHYTHM`) |
 | `warnings` | Firmware problems detected at run time (see below) |
 | `restart` | Power cycle (re-exec on the same card, e.g. after switching plugins) |
 | `quit [code]` | Exit |
 
-Options: `--card IMAGE`, `--card-copy`, `--script FILE` (or `-` for stdin), `--control SOCKET`, `--out DIR`, `--run-ms N`, `--delay-scale F`, `--window` / `--headless`. The window opens unless `--script` or `--run-ms` is given, and `--window` shows it while a script runs. A scale below 1 shortens `HAL_Delay`, mostly the boot animation (boot takes ~2.5 s at 0.2, ~9 s at 1).
+Options: `--card IMAGE`, `--card-copy`, `--script FILE` (or `-` for stdin), `--control SOCKET`, `--out DIR`, `--run-ms N`, `--delay-scale F`, `--window` / `--headless`, `--gamepad-map FILE`, `--print-gamepad-map`. The window opens unless `--script` or `--run-ms` is given, and `--window` shows it while a script runs. A scale below 1 shortens `HAL_Delay`, mostly the boot animation (boot takes ~2.5 s at 0.2, ~9 s at 1).
 
 ### Firmware problems it reports
 
@@ -116,7 +160,7 @@ The application (`Core/Library`, `Core/Plugin`, `main.cpp`), the CubeMX init fil
 | SDRAM, RAM_D3, peripheral and core registers | memory mapped at the same addresses (`src/sim_memory.cpp`) |
 | Interrupts | timer thread (`src/sim_timers.cpp`), audio clock, panel events. ISRs run under one interrupt lock that `__disable_irq` also takes |
 | LCD (NT35516, 16-bit 8080 bus) | `SimReg32` GPIO proxies (`hal/stm32h7xx.h`) feed a bus decoder (`src/sim_gpio.cpp`, `src/sim_lcd.cpp`) |
-| Keys, encoders, LEDs (6 × MCP23017, EXTI) | expander register model + EXTI (`src/sim_panel.cpp`); panel window with SDL3 (`src/sim_window.cpp`) |
+| Keys, encoders, LEDs (6 × MCP23017, EXTI) | expander register model + EXTI (`src/sim_panel.cpp`); panel window with SDL3 (`src/sim_window.cpp`), gamepad mapping (`src/sim_gamepad.cpp`) |
 | Audio (I2S DMA, SGTL5000) | 44.1 kHz thread calling the DMA half/full callbacks, 60 s history (`src/sim_audio.cpp`), SDL3 playback |
 | SD card (`sd_diskio.c`) | FatFs on a raw card image (`src/sim_diskio.cpp`) |
 | `main()` | compiled as `firmware_main()` and run on its own thread (`src/sim_main.cpp`) |

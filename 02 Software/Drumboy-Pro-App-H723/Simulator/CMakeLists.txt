@@ -76,6 +76,7 @@ set(SIM_SOURCES
     src/sim_control.cpp
     src/sim_cpu.cpp
     src/sim_diskio.cpp
+    src/sim_gamepad.cpp
     src/sim_gpio.cpp
     src/sim_hal.cpp
     src/sim_lcd.cpp
@@ -143,4 +144,8 @@ target_link_libraries(DrumboySim PRIVATE z SDL3::SDL3-static "-framework CoreGra
 set_source_files_properties(src/sim_window.cpp PROPERTIES
     COMPILE_DEFINITIONS "SIM_NO_PRELUDE;DRUMBOY_PANEL_ART=\"${PANEL_ART}\""
     COMPILE_OPTIONS "-fno-short-enums"          # host ABI for SDL; shares no enum types with the firmware
+)
+set_source_files_properties(src/sim_gamepad.cpp PROPERTIES
+    COMPILE_DEFINITIONS "SIM_NO_PRELUDE"
+    COMPILE_OPTIONS "-fno-short-enums"
 )

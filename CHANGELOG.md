@@ -10,6 +10,9 @@ Custom Drumboy Pro firmware by cyberyak (fork of [Randomwaves/Drumboy-Pro](https
 
 ## [Unreleased]
 
+### Added
+- Simulator: **gamepad support**. A connected controller (Sony DualSense first; Xbox and others too, hot-plugged) plays the panel: buttons and D-pad press keys, L1 / R1 switch layers to the pads and the page keys, L2 / R2 are MUTE and FILL, sticks nudge the knobs. The window title shows the controller and layer. The mapping can be changed in `gamepad.txt`; see `Simulator/README.md`.
+
 ### Removed
 - **`psychedelic`** visualizer plugin. On stock 1.11 the DSP state fills DTCM, and the visualizer's sine table and palette (4.6 KB) no longer fit comfortably beside it. Show mode stays in the plugin API; a `psychedelic = ...` line left in `plugins.txt` is ignored.
 
