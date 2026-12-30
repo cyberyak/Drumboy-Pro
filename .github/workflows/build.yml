@@ -61,7 +61,7 @@ jobs:
           fi
           echo "version=$ver" >> "$GITHUB_OUTPUT"
 
-      - name: Build (Stock preset, identical to official firmware)
+      - name: Build (Stock preset, plugin host compiled out)
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         working-directory: ${{ env.APP_DIR }}
         run: |
@@ -84,16 +84,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ver="${{ steps.version.outputs.version }}"
+          # The official firmware of the same base, kept in the repository (one file).
+          stock=("02 Software/Firmware/"Drumboy_Pro_Fw_*.bin)
+          if [[ ${#stock[@]} -ne 1 || ! -f "${stock[0]}" ]]; then
+            echo "::error::Expected exactly one official Drumboy_Pro_Fw_*.bin in 02 Software/Firmware."; exit 1
+          fi
+          stock_name="$(basename "${stock[0]}")"
+          awk -v v="$ver" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > changelog-section.md
+          if ! grep -q '[^[:space:]]' changelog-section.md; then
+            echo "::error::CHANGELOG.md has no section [$ver]. Rename [Unreleased] to [$ver] before tagging."; exit 1
+          fi
           {
-            awk -v v="$ver" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md
+            cat changelog-section.md
             echo
             echo "**Install:** copy \`Drumboy_Pro_Fw_*.bin\` to the root of the SD card (no other firmware file there) and power-cycle the Drumboy."
             echo "**Plugins:** copy \`plugins.txt\` into a \`Plugins\` folder on the SD card and set a plugin to \`on\` to enable it (see \`README.md\`)."
-            echo "**Firmware library:** put this release's \`Drumboy_Pro_Fw_*.bin\` files (cyberyak and the stock \`Drumboy_Pro_Fw_01_01.bin\`) in a \`Firmware\` folder on the SD card to switch between them in the Plugin & Firmware Manager (File menu, press FILE again)."
+            echo "**Firmware library:** put this release's \`Drumboy_Pro_Fw_*.bin\` files (cyberyak and the stock \`$stock_name\`) in a \`Firmware\` folder on the SD card to switch between them in the Plugin & Firmware Manager (File menu, press FILE again)."
           } > release-notes.md
           gh release create "$GITHUB_REF_NAME" \
             "$APP_DIR"/build/Debug/Drumboy_Pro_Fw_*.bin \
             "02 Software/Sd Card/Plugins/"* \
-            "02 Software/Firmware/Drumboy_Pro_Fw_01_01.bin" \
+            "${stock[0]}" \
             --title "Drumboy Pro $ver (cyberyak build ${ver##*-cy.}, based on Randomwaves ${ver%%-*})" \
             --notes-file release-notes.md
