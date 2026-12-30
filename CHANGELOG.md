@@ -10,11 +10,38 @@ Custom Drumboy Pro firmware by cyberyak (fork of [Randomwaves/Drumboy-Pro](https
 
 ## [Unreleased]
 
+The base moves from Randomwaves 1.01 to **1.11**. The build number is still `cy.9`, so the firmware reports `1.11-cy.9` and the update file is `Drumboy_Pro_Fw_01_11_cy09.bin`. Nothing in this section has run on the hardware yet: the device code was built for the device and checked in the simulator only. Not checked at all: the Generator with the per-layer loop lengths and the SYNTH layers of 1.11. The Generator still writes at most 64 beats per track, while stock 1.11 allows 128.
+
 ### Added
+- **Watchdogs.** A hang used to leave the unit frozen until the power was switched off. Now it restarts by itself: after 20 s without a pass of the main loop, or after about 32 s when even the system tick has stopped (hardware watchdog). SD-card work feeds the watchdogs, so a long load or save is not taken for a hang.
+- **Record of the last crash restart.** After a fault or a hang the unit restarts and keeps the kind of the restart and the place in the program. At the next start one line goes to `System/Crash.log` on the card, and GLOBAL · ABOUT shows a **LAST RESTART** line (for example `HANG AT 0801A2B4`) until the power goes off. With bootloader V2.00 a restart by the hardware watchdog leaves no record. Ideas from [MiguelMoraleja/Drumboy-Pro](https://github.com/MiguelMoraleja/Drumboy-Pro) and [daupuck/Drumboy-Pro-Moffe-Edition](https://github.com/daupuck/Drumboy-Pro-Moffe-Edition).
 - Simulator: **gamepad support**. A connected controller (Sony DualSense first; Xbox and others too, hot-plugged) plays the panel: buttons and D-pad press keys, L1 / R1 switch layers to the pads and the page keys, L2 / R2 are MUTE and FILL, sticks nudge the knobs. The window title shows the controller and layer. The mapping can be changed in `gamepad.txt`; see `Simulator/README.md`.
+- Simulator: **Cmd-L opens the LOAD list** from anywhere, on a slot that holds a project. In the list the Up / Down arrow keys skip the empty slots; a click on the panel key still steps one slot, as the device does. A plain F in the File menu no longer opens the plugin manager from the keyboard (Shift-F does). The firmware is unchanged.
+- Simulator: **MCP server** for AI assistants (`Simulator/tools/mcp/`). An MCP client such as Claude Code can start the simulator, press keys, turn knobs, load a project, record audio and see the screen as a picture. One Python file with no dependencies; its README says how to register it.
+- Plugin API: hook `PLUGIN_PROJECT_RESET`, called when File → NEW, or CLEAR of the loaded slot, blanks the project in memory. Nothing in the Stock build.
+
+### Changed
+- **Based on Randomwaves firmware 1.11** (was 1.01), which brings upstream V1.10 and V1.11 under the plugin host, the Generator and the simulator:
+  - V1.10: SAMPLE and SYNTH layers, LFOs, parallel sends, filters, effects, reverb, 128-beat banks, the GLOBAL · DSP and ABOUT views, steadier SYNC IN / MIDI clock.
+  - V1.11: the FX screens draw the sound going in and out, **the REV and EQ keys have changed places** (on a unit with the old legends the key printed "EQ" opens REVERB and the key printed "REV" opens EQ), the compressor's default threshold is −18 dB, and fixes for recorded fills, HP / LO MUTE, hanging MIDI notes and SD-card saves. Upstream's notes: `02 Software/Firmware/Release-Notes-V1.11.md`.
+- **Project and drumkit files are in file format 2.** Files saved by 1.01 are converted at the first start ("[ n FILES CONVERTED ]"), with a copy of each old file in `System/Backup`. The conversion carries the Generator's CYBX block over. Converted files cannot be used with firmware older than V1.10; to go back, restore the backups.
+- **The SD card needs the new screen images.** Since V1.10 the firmware reads `System/Image/*.bmp`; a card made for 1.01 has only the old `.rwi` files and the device reports a system file error. Replace the card's `System/Image` folder with `02 Software/Sd Card/System/Image`.
+- The Generator's tables and work buffer moved from the fast memory (DTCM), which the 1.11 sound engine fills, to a new `SDRAM_PLUGIN` region in the external SDRAM.
+- Plugin API: the `PLUGIN_FILE_SAVE` hook now returns whether its write succeeded.
+
+### Fixed
+- **Screen and keys frozen while the sound plays on** ([Randomwaves/Drumboy-Pro issue 1](https://github.com/Randomwaves/Drumboy-Pro/issues/1)). After an error on the keypad's I2C bus an interrupt could fire for ever and starve the main loop. Two changes: the error handler now stops the transfer that was left running (the cause), and the I2C3 / I2C4 interrupt handlers clear an event that no transfer owns (the guard). Ported from [derEremit/Drumboy-Pro](https://github.com/derEremit/Drumboy-Pro) and modelled on [MiguelMoraleja/Drumboy-Pro](https://github.com/MiguelMoraleja/Drumboy-Pro).
+- Generator: **loading a File keeps the beats as saved.** On 1.11 a load rebuilt every bank the Generator had written into, which reset the LEVEL and the synth data (NOTE, GATE, ARP, TUNE) of all its beats.
+- Generator: **ratchets play again and ghost notes are quiet again.** On 1.11 a generated ratchet came out as a single hit, and a ghost note played twice too loud.
+- Generator: **File → NEW, CLEAR and every load start from a clean song.** Until now the Generator kept the data of the previous song: a hand-made beat could take the probability, condition and level of an old generated step (it dropped out at random or played quieter), CLEAR on the Generator page could paste a bank of the old song into the new project, and a File without Generator data kept the old locks and EVOLVE. The knob values, the seed and the history are kept on purpose.
+- Generator: **EVOLVE leaves hand-made tracks alone and can be undone.** It could not tell a generated track from a hand-made one, so after loading a project made without the Generator it kept replacing two tracks every 4 or 8 bars, with no way back. Now it changes only tracks the Generator wrote, CLEAR brings back the bank as it was before EVOLVE began, and EVOLVE no longer stays switched on in the next song.
+- Generator: **a save that cannot write the Generator data fails.** On a full card or a write error the save showed OK and replaced the slot with a cut-off file; the next load then played every step at 100 % without conditions, locks and settings. Now the save shows the error and the slot keeps its last complete file.
 
 ### Removed
 - **`psychedelic`** visualizer plugin. On stock 1.11 the DSP state fills DTCM, and the visualizer's sine table and palette (4.6 KB) no longer fit comfortably beside it. Show mode stays in the plugin API; a `psychedelic = ...` line left in `plugins.txt` is ignored.
+
+### Bootloader (not part of the SD-card update)
+- The bootloader source is upstream's V2.00, which has the fail-safe update the fork carried before. Devices keep the bootloader they have; it changes only when flashed over SWD.
 
 ## [1.01-cy.9]
 
