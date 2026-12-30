@@ -130,7 +130,7 @@ For each style × role there is a **recipe**: a 16-step weight map (0–100), a 
 5. **Probability**: anchors, fills and steps with weight ≥80 always play; the closer a step is to the threshold, the lower its chance (scaled by PROBABILITY, minimum 10%).
 6. **Ratchet** (2/3/4 hits) by RATCHET × role bias; anchors rarely.
 7. **Timing**: SWING delays every second 16th by up to +100 ticks; HUMANIZE adds a triangular random offset scaled per role.
-8. **Budget**: trimmed to the stock limits — 64 beats and 32 fills per track per bank — dropping the lowest-weight steps first.
+8. **Budget**: trimmed to 64 beats and 32 fills per track per bank, dropping the lowest-weight steps first. These were the stock limits of base 1.01. Stock V1.10 and later hold 128 beats per bank; the generator still writes at most 64 (`kGenMaxSteps`).
 
 Randomness is a stateless hash of (seed, track, bar, step, stream), so the same seed always gives the same pattern. `barSeed = seed ^ mutation·0x9E3779B9` drives the per-bar streams: EVOLVE changes `mutation`, which changes details but not the per-seed groove. MUTE mixes a new per-track `salt` into that track's seed.
 
@@ -196,4 +196,4 @@ Compatibility: stock firmware reads its fixed sections up to `EOF` and never loo
 
 ## Status
 
-Built and host-tested; device testing pending (Jira DRUMB-18, 19, 20; cy.8: DRUMB-40, 41, 42). Ideas: more styles (DRUMB-22), per-track density (DRUMB-23), more OXI-style features (epic DRUMB-39).
+Built and host-tested; device testing pending (Jira DRUMB-18, 19, 20; cy.8: DRUMB-40, 41, 42). On base 1.11 (`dev`, `1.11-cy.9`) nothing has run on the hardware yet, and the generator is not yet checked with the per-layer loop lengths and the SYNTH layers that stock V1.10 and V1.11 added. Ideas: more styles (DRUMB-22), per-track density (DRUMB-23), more OXI-style features (epic DRUMB-39).

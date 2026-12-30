@@ -96,7 +96,7 @@ All are macros in `PluginHooks.h` that compile to nothing (or to a constant) in 
 | `PLUGIN_FILE_LOADED(file, path, ok)` | `sd_loadFile` | Read the CYBX block |
 | `PLUGIN_PROJECT_RESET()` | `resetProjectState` (File → NEW, CLEAR of the loaded slot) | Drop the plugin data of the blanked project |
 
-Adding a hook: add the macro in both branches of `PluginHooks.h`, call it from the stock code, then rebuild the `Stock` preset and check the binary is still identical to the official one.
+Adding a hook: add the macro in both branches of `PluginHooks.h`, call it from the stock code, then rebuild the `Stock` preset and check the binary is still identical to a `Stock` build made before your change. (On base 1.01 that build was byte-identical to the official firmware. On base 1.11 it also carries the fork's I2C fixes, watchdogs and crash record, which are not behind `DRUMBOY_PLUGINS`, so compare two `Stock` builds instead.)
 
 ## Host API (`Plugin.h`)
 
@@ -170,4 +170,5 @@ pluginHost_register(builtin_stepFlash());
 - **SD card:** the host borrows `controller.sd.file`; don't add another `FIL` (4 KB each). Never access the card from `onEvent` during playback-critical paths if avoidable.
 - **Names:** stock `Global.h` defines many globals (e.g. `sinTable`); prefix yours.
 - **Interrupts:** never call plugin code from a hook directly; push an event. Hooks that run in interrupts (`AUDIO_TAP`, `BEAT_GATE`) must be tiny and allocation-free.
-- **Stock check:** after touching stock files, build `Stock` and compare against the official binary.
+- **Stock check:** after touching stock files, build `Stock` and compare against a `Stock` build made before the change (on base 1.01: against the official binary).
+- **Watchdogs (base 1.11):** a main loop that does not come round for 20 seconds is taken for a hang and the unit restarts. A plugin that must block for seconds outside the SD driver calls `watchdog_feed()`. See [development.md](../../../../docs/development.md#watchdogs-and-the-crash-record).

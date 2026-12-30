@@ -52,6 +52,8 @@ The window shows the official panel drawing (`01 Hardware/Drawing/Drumboy Pro Gr
 - **Knobs:** drag left/right (or up/down), two-finger scroll over a knob, or hold ⌥ Option over a knob and move the pointer (the pointer stays put while Option is held). Knobs are numbered 1–8 (top row 1–4); `turn` uses 0–7.
 - **LEDs:** pads light from the firmware's pad LED expander (a voice playing), the side meters from the EQ LED expanders.
 - **Power cycle:** ⌘R (needed after switching plugins in the manager). **Quit:** ⌘Q or close the window.
+- **LOAD list:** ⌘L opens the File menu's LOAD list from any screen, on a slot that holds a project. It closes an open question or the manager, enters the File menu afresh, steps to LOAD and on to the next slot with a project; return (SELECT) twice then loads it. In the LOAD list the ↑ / ↓ keys skip the empty slots (SELECT on an empty slot does nothing and says nothing). A click on the panel's UP / DOWN key still steps one slot, as the device does.
+- **F in the File menu:** on the device FILE pressed in the File menu opens the plugin manager, which then takes every key. From the keyboard a plain F is ignored there, so a second F by habit does not land in the manager; **⇧F** (Shift-F) opens it, and a click on the FILE key acts as the device does. With the manager open, F closes it as before.
 
 SONG and KNOB are assigned to the bottom-left and bottom-right keys by keypad wiring; swap them in `src/sim_window.cpp` if the device disagrees.
 
@@ -106,6 +108,10 @@ Simulator/tools/run_tests.sh card.img Simulator/tests/smoke.sim   # one test on 
 
 Tests use their own card, `$DRUMBOY_SIM_TEST_CARD` (made from `$DRUMBOY_SD_BACKUP` on first run, so your playing card's plugins and files don't affect results), and each test runs on a throwaway clone of it (`--card-copy`). Since stock V1.11 the card must hold the new system images (`System/Image/*.bmp` from `02 Software/Sd Card`): without them the firmware stops at the SD card alert and every test times out at `wait-ready`. The log, screenshots and WAVs go to `build/Simulator/test-output/<test>/`.
 
+### MCP server
+
+`tools/mcp/drumboy_sim_mcp.py` wraps the control socket as an MCP server, so an AI assistant (Claude Code or any other MCP client) can start the simulator, play it and see the screen with tool calls. How to register it, its tools and its own tests (`test_mcp.py`, 12 quick ones without a card, 43 in all): [tools/mcp/README.md](tools/mcp/README.md).
+
 ### Interactive (step by step, e.g. from an AI session)
 
 ```sh
@@ -128,6 +134,7 @@ One per line in a script, or one per argument to `simctl`. Each command replies 
 | `keys` | Key names: RESET PLAYSTOP(PLAY) REC ADD UP CLEAR LEFT CENTER RIGHT COPY DOWN PASTE MUTE FILL STYLE SONG FILE DRUMKIT MIXER RHYTHM METRONOME IO FILTER_0 FILTER_1 EQ EFFECT_0 EFFECT_1 REVERB LFO LAYER_INST LAYER_SONG KNOB, pads LAYER_0…LAYER_9 (or 0…9) |
 | `turn ENC DETENTS` | Encoder 0–7, negative = counter-clockwise; decoded by the firmware's own quadrature filter |
 | `button` | Function button (test mode) |
+| `load-skip up\|down` | File menu, LOAD list: puts the slot pointer one short of the next slot that holds a project, so the `press UP` / `press DOWN` that follows lands on it. Replies `ok 1` when it moved, `ok 0` anywhere else or when no slot holds a project |
 | `gamepad press BUTTON[+BUTTON…] [hold_ms]`, `gamepad down\|up BUTTON`, `gamepad axis lx\|ly\|rx\|ry\|lt\|rt VALUE` | Gamepad input through the mapping, no controller needed (`gamepad press rb+dpdown`); axis values are -1…1, triggers 0…1 |
 | `gamepad status\|map\|buttons`, `gamepad bind LINE`, `gamepad load FILE`, `gamepad reset` | Connected pads, layer and held keys; the mapping in force; input names; change the mapping at run time |
 | `gamepad plug` / `gamepad unplug` | With the window open: attach / remove a virtual controller, so the commands above go through SDL like a real one |
@@ -135,7 +142,8 @@ One per line in a script, or one per argument to `simctl`. Each command replies 
 | `screenshot PATH` | LCD as PNG (960×540) |
 | `window-screenshot PATH` | Whole panel window as PNG (with the window open) |
 | `record PATH MS`, `level [MS]` | Audio output as WAV (44.1 kHz, int32 stereo); peak/RMS in dBFS |
-| `state`, `get FIELD` | JSON: menu, play, record, tempo, layer, bank, alert, lcd.*, audio.*, leds, gamepad.pads, gamepad.keys, gamepad.layer |
+| `state`, `get FIELD` | JSON: menu, play, record, tempo, layer, bank, alert, file.slot, file.slotFull, generator, manager, lcd.*, audio.*, leds, gamepad.pads, gamepad.keys, gamepad.layer |
+| `dump-track N` | Raw beats of track N (1–10) in the current bank |
 | `expect FIELD OP VALUE` | Assertion, OP is `== != < <= > >=` (`expect menu == RHYTHM`) |
 | `warnings` | Firmware problems detected at run time (see below) |
 | `restart` | Power cycle (re-exec on the same card, e.g. after switching plugins) |

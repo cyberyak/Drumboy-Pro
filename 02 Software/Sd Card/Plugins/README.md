@@ -53,7 +53,7 @@ The table above is the **GEN** page. The other pages (the bottom line always sho
 
 Beat ticks are coloured by probability: track colour = always, **green** ≥ 70%, **yellow** ≥ 45%, **orange** ≥ 20%, **red** below. Ratchets use the stock fills, so the generator switches a track's **F** on when it gets ratchets.
 
-**Saved with the File:** File → SAVE also stores each generated step's probability and velocity and the generator settings (style, knobs, seed, locks, roles, fill, evolve) in an extension block after the stock data. Stock firmware still loads these files (it ignores the block); saving with stock firmware drops the block but keeps the beats.
+**Saved with the File:** File → SAVE also stores each generated step's probability and velocity and the generator settings (style, knobs, seed, locks, roles, fill, evolve) in an extension block after the stock data. Stock firmware still loads these files (it ignores the block); saving with stock firmware drops the block but keeps the beats. **File → NEW**, **CLEAR** of the loaded slot and every load start the generator from a clean song: the locks, EVOLVE and the per-step data of the previous song are gone, and a loaded File brings its own back.
 
 ## Built-in plugins
 

@@ -1,8 +1,10 @@
 # Drumboy Pro: cyberyak firmware
 
-Custom firmware for the [Randomwaves Drumboy Pro](https://www.randomwaves.io) groovebox, built on the official open-source firmware. It adds a pattern generator, a plugin system with a built-in manager and a desktop simulator. With every plugin switched off it behaves exactly like stock.
+Custom firmware for the [Randomwaves Drumboy Pro](https://www.randomwaves.io) groovebox, built on the official open-source firmware. It adds a pattern generator, a plugin system with a built-in manager and a desktop simulator. With every plugin switched off it behaves like stock, apart from the fork's fixes.
 
 **Latest release:** [1.01-cy.9](https://github.com/cyberyak/Drumboy-Pro/releases/latest) · [Install guide](docs/getting-started.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+
+**On the `dev` branch, not released yet:** the firmware is based on Randomwaves **1.11** and reports `1.11-cy.9`. It was built for the device and checked in the simulator only, not on the hardware. What changed: [Changelog → Unreleased](CHANGELOG.md#unreleased). This README and the docs describe `dev`; where the 1.01-cy.9 release differs, they say so.
 
 ![The firmware running in the desktop simulator](docs/images/simulator_panel.png)
 
@@ -16,10 +18,11 @@ Custom firmware for the [Randomwaves Drumboy Pro](https://www.randomwaves.io) gr
 | **Plugin & Firmware Manager:** switch plugins on and off without editing files on the card. | **Firmware page:** install any firmware from the SD card, stock included, without a computer. |
 
 Also:
-- **Desktop simulator** for macOS: the real firmware with the front panel, sound and scripted tests. See [Simulator](docs/simulator.md).
+- **Desktop simulator** for macOS: the real firmware with the front panel, sound and scripted tests. On `dev` it can also be played with a gamepad and driven by an AI assistant through an MCP server. See [Simulator](docs/simulator.md).
 - **CPU Meter** and **Hook Monitor** plugins, and a plugin host with hooks for steps, notes, keys, knobs, MIDI and audio.
 - **Safety fixes** ported from [daupuck's fork](https://github.com/daupuck/Drumboy-Pro-Moffe-Edition), for long file names, truncated WAVs, full SD cards and a fail-safe bootloader update.
-- A `Stock` build that is byte-identical to the official firmware, which shows the hooks change nothing.
+- **A restart instead of a freeze** (on `dev`, not yet checked on the hardware): a fix for the screen and keys freezing while the sound plays on, two watchdogs that restart a hung unit, and a record of the last crash restart (`System/Crash.log` on the card and a **LAST RESTART** line on GLOBAL · ABOUT). See [Features → Fixes](docs/features.md#fixes).
+- A `Stock` build: the official source plus the fork's fixes, without the plugin host and the version label. On base 1.01 it was byte-identical to the official firmware, which showed the hooks change nothing. On base 1.11 it no longer is, because the watchdogs, the crash record and the I2C fix are part of every build.
 
 More in the [feature tour](docs/features.md).
 
@@ -32,24 +35,27 @@ More in the [feature tour](docs/features.md).
 
 To go back to stock, do the same with the official `Drumboy_Pro_Fw_01_01.bin` (attached to every release), or use the manager. Back up your SD card first. Details: [Getting started](docs/getting-started.md).
 
+A build of `dev` (base 1.11) is not in any release: [build it](docs/development.md#building) to get `Drumboy_Pro_Fw_01_11_cy09.bin`. It shows `CYBERYAK 1.11-CY.9`, converts the Files and drumkits on the card to a new format at its first start and needs the new screen images in `System/Image` on the card. Read [Moving to base 1.11](docs/getting-started.md#moving-to-base-111) before installing it.
+
 ## Documentation
 
 | | |
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, update, go back to stock, SD card layout, key names |
 | [Features](docs/features.md) | A tour of everything above, with screenshots |
-| [Simulator](docs/simulator.md) | Run and test the firmware on a Mac |
+| [Simulator](docs/simulator.md) | Run and test the firmware on a Mac: window, gamepad, scripted tests, MCP server |
 | [Development](docs/development.md) | Build, version, release, memory budget, known issues |
 | [Plugin development guide](02%20Software/Drumboy-Pro-App-H723/Core/Plugin/README.md) | Write your own plugin |
 
 ## Status
 
 - **Released:** 1.01-cy.9, the first release with the simulator, the generator pages and the safety fixes.
+- **On `dev`, not released:** the move to Randomwaves 1.11 (`1.11-cy.9`) with the freeze fix, the watchdogs, the crash record, the simulator gamepad and MCP server, and five Generator fixes. Not checked on the hardware yet. The Generator is not checked with the per-layer loop lengths and the SYNTH layers of 1.11.
 - **In progress:** KeyStep Pro MIDI FX on [`feature/keystep-fx`](https://github.com/cyberyak/Drumboy-Pro/tree/feature/keystep-fx). It isn't in any release yet.
 
 ## Credits
 
-Drumboy Pro hardware and firmware by [Randomwaves](https://www.randomwaves.io), released under the [MIT License](LICENSE). This fork is unofficial and not supported by Randomwaves. Safety fixes ported from [daupuck/Drumboy-Pro-Moffe-Edition](https://github.com/daupuck/Drumboy-Pro-Moffe-Edition). Upstream: [Randomwaves/Drumboy-Pro](https://github.com/Randomwaves/Drumboy-Pro).
+Drumboy Pro hardware and firmware by [Randomwaves](https://www.randomwaves.io), released under the [MIT License](LICENSE). This fork is unofficial and not supported by Randomwaves. Safety fixes ported from [daupuck/Drumboy-Pro-Moffe-Edition](https://github.com/daupuck/Drumboy-Pro-Moffe-Edition). The freeze fix is ported from [derEremit/Drumboy-Pro](https://github.com/derEremit/Drumboy-Pro) and modelled on [MiguelMoraleja/Drumboy-Pro](https://github.com/MiguelMoraleja/Drumboy-Pro), whose fork also gave ideas for the watchdogs and the crash record. Upstream: [Randomwaves/Drumboy-Pro](https://github.com/Randomwaves/Drumboy-Pro).
 
 ---
 
