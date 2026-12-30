@@ -1,9 +1,11 @@
 # Builds the application firmware and the SD-card update package.
 #
 #   push / pull request : build, upload package as a workflow artifact
-#   tag v<base>-cy.<build> (e.g. v1.01-cy.1) : publish a GitHub Release; the tag must
-#                            match the version CMake derives from Global.h + VERSION,
-#                            notes come from the matching CHANGELOG.md section
+#   tag v<base>-cy.<build> : publish a GitHub Release. Before anything is built the tag
+#                            must have its own CHANGELOG.md section and the official
+#                            firmware of the same base must be in 02 Software/Firmware;
+#                            after the build the tag must match the version CMake
+#                            derives from Global.h + VERSION
 
 name: Build firmware
 
@@ -26,6 +28,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check release prerequisites (tags only)
+        id: release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          if [[ ! "$ver" =~ ^([0-9])\.([0-9][0-9])-cy\.[0-9]+$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not look like v<base>-cy.<build>, e.g. v1.11-cy.10."; exit 1
+          fi
+          # The official firmware of the same base, kept in the repository.
+          stock="02 Software/Firmware/Drumboy_Pro_Fw_0${BASH_REMATCH[1]}_${BASH_REMATCH[2]}.bin"
+          if [[ ! -f "$stock" ]]; then
+            echo "::error::Official firmware $stock is not in the repository."; exit 1
+          fi
+          awk -v v="$ver" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > "$RUNNER_TEMP/changelog-section.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/changelog-section.md"; then
+            echo "::error::CHANGELOG.md has no section [$ver]. Rename [Unreleased] to [$ver] before tagging."; exit 1
+          fi
+          echo "stock=$stock" >> "$GITHUB_OUTPUT"
 
       - name: Cache Arm GNU toolchain
         id: cache-gcc
@@ -84,18 +105,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ver="${{ steps.version.outputs.version }}"
-          # The official firmware of the same base, kept in the repository (one file).
-          stock=("02 Software/Firmware/"Drumboy_Pro_Fw_*.bin)
-          if [[ ${#stock[@]} -ne 1 || ! -f "${stock[0]}" ]]; then
-            echo "::error::Expected exactly one official Drumboy_Pro_Fw_*.bin in 02 Software/Firmware."; exit 1
-          fi
-          stock_name="$(basename "${stock[0]}")"
-          awk -v v="$ver" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on' CHANGELOG.md > changelog-section.md
-          if ! grep -q '[^[:space:]]' changelog-section.md; then
-            echo "::error::CHANGELOG.md has no section [$ver]. Rename [Unreleased] to [$ver] before tagging."; exit 1
-          fi
+          # Both were checked before the build, in "Check release prerequisites".
+          stock="${{ steps.release.outputs.stock }}"
+          stock_name="$(basename "$stock")"
           {
-            cat changelog-section.md
+            cat "$RUNNER_TEMP/changelog-section.md"
             echo
             echo "**Install:** copy \`Drumboy_Pro_Fw_*.bin\` to the root of the SD card (no other firmware file there) and power-cycle the Drumboy."
             echo "**Plugins:** copy \`plugins.txt\` into a \`Plugins\` folder on the SD card and set a plugin to \`on\` to enable it (see \`README.md\`)."
@@ -104,6 +118,6 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             "$APP_DIR"/build/Debug/Drumboy_Pro_Fw_*.bin \
             "02 Software/Sd Card/Plugins/"* \
-            "${stock[0]}" \
+            "$stock" \
             --title "Drumboy Pro $ver (cyberyak build ${ver##*-cy.}, based on Randomwaves ${ver%%-*})" \
             --notes-file release-notes.md

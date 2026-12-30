@@ -53,16 +53,18 @@ The bootloader (`02 Software/Drumboy-Pro-Boot-H723`) has no CMake build yet. Bui
 | Branch | Holds |
 |---|---|
 | `main` | Upstream Randomwaves, untouched |
-| `dev` | What gets released: everything merged and tested |
+| `dev` | What gets released: everything merged, built by CI and checked in the simulator. Base 1.11 has not been checked on the hardware yet |
 | `feature/*` | Work in progress, e.g. `feature/keystep-fx` (KeyStep Pro MIDI FX), kept out of releases until it's ready |
 | `release/<version>` | The state a release was cut from |
 
 To release:
 
-1. Merge the feature branches into `dev` (PR), bump `VERSION` and add the changelog entry.
+1. Merge the feature branches into `dev` (PR), bump `VERSION` and add the changelog entry. The entry must be under a heading with the version, `## [1.11-cy.10]` for the tag `v1.11-cy.10`: rename `## [Unreleased]` to it.
 2. Run the simulator tests (`Simulator/tools/run_tests.sh`) and, ideally, try the package on a device.
 3. Tag the version, e.g. `git tag v1.01-cy.9 && git push origin v1.01-cy.9`.
-4. CI (`.github/workflows/build.yml`) checks the tag matches the firmware version, builds, and publishes a GitHub Release with the package, the stock package, the `Plugins/` files and the changelog section.
+4. CI (`.github/workflows/build.yml`) first checks that `CHANGELOG.md` has a section for the tag and that the official firmware of the same base (`02 Software/Firmware/Drumboy_Pro_Fw_01_11.bin` on base 1.11) is in the repository, and stops with a message before building if either is missing. Then it builds the `Debug` preset, checks the tag matches the firmware version, and publishes a GitHub Release with the package, that official firmware file, the `Plugins/` files and the changelog section as the notes.
+
+On a push to `dev` or a pull request CI builds the `Debug` and `Stock` presets and keeps the packages as a workflow artifact. Nothing is published.
 
 ## Memory and CPU budget
 
